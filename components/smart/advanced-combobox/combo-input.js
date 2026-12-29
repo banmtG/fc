@@ -1,3 +1,4 @@
+// combo-input.js
 import './combo-chip.js';
 
 const inputTemplate = document.createElement('template');
@@ -9,36 +10,32 @@ inputTemplate.innerHTML = `
       flex-wrap: nowrap;
       gap: 3px;
       align-items: center;
-      overflow-x: scroll;  
+      overflow-x: scroll;
       background: yellow;
-    }    
+    }
 
-    .chips::-webkit-scrollbar  {
-      display:none;
-    }   
+    .chips::-webkit-scrollbar {
+      display: none;
+    }
 
     sl-input::part(prefix) {
-      max-width:65%;
+      max-width: 65%;
       min-width: 0px;
-      width:0;
+      width: 0;
     }
-         
+
     sl-input::part(base) {
-      font-size:16px;
+      font-size: 16px;
     }
-
-
-
   </style>
   <sl-input id="input" clearable>
     <div slot="prefix" class="chips" id="chips"></div>
   </sl-input>
-
 `;
 
 class ComboInput extends HTMLElement {
   static get observedAttributes() {
-    return ['label', 'placeholder','size'];
+    return ['label', 'placeholder', 'size'];
   }
 
   constructor() {
@@ -56,8 +53,8 @@ class ComboInput extends HTMLElement {
     this.input.addEventListener('sl-clear', this._onClear);
     this.input.addEventListener('focus', this._onFocus);
     this.input.addEventListener('click', this._onFocus);
+    this.input.addEventListener('blur', this._onOutFocus);
 
-    // apply initial attributes
     this._applyAttributes();
   }
 
@@ -66,9 +63,11 @@ class ComboInput extends HTMLElement {
     this.input.removeEventListener('sl-clear', this._onClear);
     this.input.removeEventListener('focus', this._onFocus);
     this.input.removeEventListener('click', this._onFocus);
+    this.input.removeEventListener('blur', this._onOutFocus);
+    
   }
 
-  attributeChangedCallback(name, oldVal, newVal) {
+  attributeChangedCallback() {
     this._applyAttributes();
   }
 
@@ -81,7 +80,7 @@ class ComboInput extends HTMLElement {
 
     const size = this.getAttribute('size');
     if (size) {
-       this.input.setAttribute('size',size);
+      this.input.setAttribute('size', size);
     }
 
     if (this.hasAttribute('placeholder')) {
@@ -91,17 +90,32 @@ class ComboInput extends HTMLElement {
     }
   }
 
+  _normalizeItem(item) {
+    if (typeof item === 'string') {
+      return { id: item, label: item };
+    }
+    if (item && typeof item === 'object') {
+      const label = String(item.label ?? item.id ?? '');
+      const id = String(item.id ?? label);
+      return { id, label };
+    }
+    return { id: '', label: '' };
+  }
+
   set selected(list) {
-    this._selected = Array.isArray(list) ? [...list] : [];   
+    this._selected = Array.isArray(list)
+      ? list.map(i => this._normalizeItem(i)).filter(i => i.id || i.label)
+      : [];
     this._renderChips();
   }
 
   get selected() {
-    return [...this._selected];
+    return this._selected.map(i => ({ ...i }));
   }
 
+// In combo-input.js
   get typedValue() {
-    return this.input.value.trim();
+    return String(this.input?.value ?? '').trim();
   }
 
   clearTyped() {
@@ -112,8 +126,7 @@ class ComboInput extends HTMLElement {
     return this.input;
   }
 
-  _onInput = (e) => {
-    // console.log(`on_inPut`, e);
+  _onInput = () => {
     this.dispatchEvent(new CustomEvent('typed-change', {
       detail: { value: this.typedValue },
       bubbles: true,
@@ -131,40 +144,51 @@ class ComboInput extends HTMLElement {
   };
 
   _onFocus = () => {
+    console.log(`in focus combo-input`);
     this.dispatchEvent(new CustomEvent('input-focus', {
       bubbles: true,
       composed: true
     }));
   };
 
+  _onOutFocus = () => {
+    console.log(`out focus combo-input`);
+    this.dispatchEvent(new CustomEvent('input-out-focus', {
+      bubbles: true,
+      composed: true
+    }));
+  };
+
   _renderChips() {
-    const sheet = this.shadowRoot.querySelector("style").sheet;    
-    if (this._selected.length>0) {        
-        for (const rule of sheet.cssRules) {
-          if (rule.selectorText === "sl-input::part(prefix)") {   
-            rule.style.width = "auto";
-          }
-        }    
-    } else {
-        for (const rule of sheet.cssRules) {
-        if (rule.selectorText === "sl-input::part(prefix)") {   
-          rule.style.width = "0";
-        }
+    const sheet = this.shadowRoot.querySelector('style').sheet;
+    const widthVal = this._selected.length > 0 ? 'auto' : '0';
+    for (const rule of sheet.cssRules) {
+      if (rule.selectorText === 'sl-input::part(prefix)') {
+        rule.style.width = widthVal;
       }
     }
+
     this.chipsContainer.innerHTML = '';
     this._selected.forEach(item => {
       const chip = document.createElement('combo-chip');
-      chip.label = item;
+      chip.value = item.id;
+      chip.label = item.label;
       chip.addEventListener('chip-remove', (e) => {
+        e.stopPropagation();
         this.dispatchEvent(new CustomEvent('chip-remove', {
-          detail: { value: e.detail.value },
+          detail: {
+            value: e.detail.value ?? item.id,
+            id: e.detail.id ?? item.id,
+            label: e.detail.label ?? item.label
+          },
           bubbles: true,
           composed: true
         }));
       });
       this.chipsContainer.appendChild(chip);
     });
+
+    
   }
 }
 

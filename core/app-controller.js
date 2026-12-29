@@ -25,7 +25,7 @@ export class AppController {
     try {
       // 1. Initialize IndexedDB
       this.db = await Database.init();
-
+      
       console.log("✅ Database ready:", this.db.name);
 
 

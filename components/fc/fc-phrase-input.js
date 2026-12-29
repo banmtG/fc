@@ -198,12 +198,17 @@ _confirmHandler() {
   }
     
     open(entry) {
-      console.log(entry);
+     // console.log(entry);
       this._phraseInput.value = entry.phrase;      
-      console.log(entry.returning_phrase);
+      //console.log(entry.returning_phrase);
       if (entry.returning_phrase!==undefined && entry.returning_phrase!=="") {
         this._suggestionBtn.style.display = "block";
         this._suggestedText.innerHTML = entry.returning_phrase;
+        // console.log(entry.returning_phrase);
+      } else 
+      {
+        this._suggestionBtn.style.display = "none";
+        this._suggestedText.innerHTML = "";
       }
       
       // 🔓 Show the dialog by setting its display to 'flex'

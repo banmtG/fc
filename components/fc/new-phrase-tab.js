@@ -1,13 +1,24 @@
 // new-phrase-tab.js
 // Requires Shoelace JS/CSS already loaded globally
-import '../smart/advanced-combobox/advanced-combobox.js';
-import './../smart/typeahead-input.js';
+// import '../smart/advanced-combobox/advanced-combobox.js';
+
+
+
 import { NotificationManagerInstance } from './../../core/notification-manager.js';
 import { buildUpdateImagePayload, chunkArray} from './../../js/data_services/imgUrls.js';
 import { CONFIG } from '../../config/config.js';
 import { AuthManager } from './../../features/auth/manager/auth-manager.js';
-import { transformFinalResults } from './../../js/data_services/phrases.js';
+import { transformFinalResults, savePhrasesToDB } from './../../js/data_services/phrases.js';
 import LocalStorage from '../../core/local-storage.js';
+import './reminder-module.js';
+import './tag-module.js';
+import {saveSoundBlobToDB} from '../../js/data_services/soundUrls.js';
+import {branchPhraseWorkspace} from '../../js/data_services/workspaceBranching.js';
+
+import './fc-phrase-list-editor.js';
+import { getAllPhrasesFromUserID  } from '../../js/data_services/workspaceBranching.js';
+
+
 // assume you have <a-phrase-mobile-editor> defined elsewhere
 
 const template = document.createElement('template');
@@ -38,11 +49,11 @@ template.innerHTML = `
       margin-top: 1rem;
     }
 
-    typeahead-input {
-        z-index:11000;
+    fc-reminder-module {
+        z-index:1;
     }
 
-    advanced-combobox {
+    fc-tag-module {
         z-index:10;
     }
 
@@ -74,24 +85,38 @@ template.innerHTML = `
     .hidden {
       display:none;
     }
+
+    fc-phrase-list-editor {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
   </style>
 
-  <div id="organizingHeader">
-  <span>Reminder text / Tags for organizing</span>
-  <div>
-    <sl-icon class="arrowRight hidden" name="caret-right"></sl-icon>
-    <sl-icon class="arrowDown" name="caret-down"></sl-icon>
-  </div>
-  </div>
-  <div id="organizingBody" class="show">
-    <typeahead-input size="medium" id="reminderText" placeholder="Reminder text. E.g. Heroes SS3 Eps1!" min-chars="3" limit="8" size="small"></typeahead-input> 
-    <advanced-combobox size="large" id="tagSelection" max-height="200px" allow-delete confirm-delete></advanced-combobox>
-  </div>
-  <div class="row">
-    <sl-textarea rows="2" size="medium" label="New entries" id="searchBox" placeholder="Words, phrases or terms"></sl-textarea>
-    <sl-button size="large" style="width: 100%;" id="searchBtn" variant="primary">Fetch and Add</sl-button>
-  </div>
-  <pre id="output"></pre>
+  <div id="container">
+    <div id="organizingHeader">
+    <span>Reminder text / Tags for organizing</span>
+    <div>
+      <sl-icon class="arrowRight hidden" name="caret-right"></sl-icon>
+      <sl-icon class="arrowDown" name="caret-down"></sl-icon>
+    </div>
+    </div>
+    <div id="organizingBody" class="show">
+      <fc-reminder-module size="medium" min-chars="0" id="reminderModule"></fc-reminder-module>
+      <fc-tag-module id="tagSelection"
+        size="large"
+        max-height="200px"
+        allow-delete
+        confirm-delete
+      ></fc-tag-module>
+    </div>
+    <div class="row">
+      <sl-textarea rows="2" size="medium" label="New entries" id="searchBox" placeholder="Words, phrases or terms"></sl-textarea>
+      <sl-button size="large" style="width: 100%;" id="searchBtn" variant="primary">Fetch and Add</sl-button>
+      <sl-button size="large" style="width: 100%;" id="openPhraseListEditor" variant="primary">openPhraseListEditor</sl-button>
+    </div>
+    <pre id="output"></pre>
+    </div>
 `;
 
 class NewPhraseTab extends HTMLElement {
@@ -100,13 +125,17 @@ class NewPhraseTab extends HTMLElement {
   this.attachShadow({ mode: 'open' }).appendChild(template.content.cloneNode(true));
   this._abort = new AbortController();
   const { signal } = this._abort;
+  this._container = this.shadowRoot.querySelector('#container');
   this._organizingHeader = this.shadowRoot.querySelector('#organizingHeader');
   this._organizingBody = this.shadowRoot.querySelector('#organizingBody');
 
   this.tagSelection = this.shadowRoot.querySelector('#tagSelection');
-  this.reminderText = this.shadowRoot.querySelector('#reminderText');
+  this.reminderText = this.shadowRoot.querySelector('#reminderModule');
+  this.reminderText._persistDraft = true;
+
   this.searchBox = this.shadowRoot.querySelector('#searchBox');
   this.searchBtn = this.shadowRoot.querySelector('#searchBtn');
+  this.openPhraseListEditorBtn = this.shadowRoot.querySelector('#openPhraseListEditor');
   this.output = this.shadowRoot.getElementById('output');
 
   // bind handlers
@@ -114,42 +143,18 @@ class NewPhraseTab extends HTMLElement {
   this._organizingBody.addEventListener("transitionend", (e) => { if (this._organizingBody.classList.contains("show")) { this._organizingBody.style.overflow = "visible"; } } , { signal })
   this._onSearchClick = this._onSearchClick.bind(this);
   this._onTagSelectionChange = this._onTagSelectionChange.bind(this);
-  this._onReminderTextChange = this._onReminderTextChange.bind(this);
   this._onPhraseFetched = this._onPhraseFetched.bind(this);
-  this._onTagsReceived = this._onTagsReceived.bind(this);
-  this._onRemindersReceived = this._onRemindersReceived.bind(this);
   this._onAppReady = this._onAppReady.bind(this);
 
-  // NEW: bind re‑emit handlers
-  this._onReminderQueryChanged = this._onReminderQueryChanged.bind(this);
-  this._onReminderSuggestionSelected = this._onReminderSuggestionSelected.bind(this);
-  this._onReminderOptionsLoaded = this._onReminderOptionsLoaded.bind(this);
 
-  this._onTagDeleted = this._onTagDeleted.bind(this);
-  this._onTagsSelected = this._onTagsSelected.bind(this);
-  this._onTagCreated = this._onTagCreated.bind(this);
-
+  this.openPhraseListEditorBtn.addEventListener("click", (e) => this._onOpenPhraseListEditor(e), { signal })
   this._meta = { tags: [], notes: '' };
 }
 
 
   connectedCallback() {
-
     this.searchBtn.addEventListener('click', this._onSearchClick);
-
-    // NEW: listen for typeahead-input events 
-    this.reminderText.addEventListener('query-changed', this._onReminderQueryChanged); 
-    this.reminderText.addEventListener('suggestion-selected', this._onReminderSuggestionSelected); 
-    this.reminderText.addEventListener('options-loaded', this._onReminderOptionsLoaded);
-
-    this.tagSelection.addEventListener('combobox-item-deleted', this._onTagDeleted); 
-    this.tagSelection.addEventListener('combobox-selection-changed', this._onTagsSelected); 
-    this.tagSelection.addEventListener('combobox-item-created', this._onTagCreated);
-
     this.addEventListener('phrases-fetched', this._onPhraseFetched);
-    this.addEventListener('tags-received', this._onTagsReceived);
-    this.addEventListener('reminders-received', this._onRemindersReceived);
-
     document.addEventListener('app:ready', this._onAppReady);
   }
 
@@ -157,20 +162,13 @@ class NewPhraseTab extends HTMLElement {
 
     this._abort.abort();
     this.searchBtn.removeEventListener('click', this._onSearchClick);
-
-  // NEW: remove typeahead-input listeners 
-    this.reminderText.removeEventListener('query-changed', this._onReminderQueryChanged);
-    this.reminderText.removeEventListener('suggestion-selected', this._onReminderSuggestionSelected); 
-    this.reminderText.removeEventListener('options-loaded', this._onReminderOptionsLoaded);
-
     
-    this.tagSelection.removeEventListener('combobox-item-deleted', this._onTagDeleted);
-    this.tagSelection.removeEventListener('combobox-selection-changed', this._onTagsSelected);
-    this.tagSelection.removeEventListener('combobox-item-created', this._onTagCreated);
+    // this.tagSelection.removeEventListener('combobox-item-deleted', this._onTagDeleted);
+    // this.tagSelection.removeEventListener('combobox-selection-changed', this._onTagsSelected);
+    // this.tagSelection.removeEventListener('combobox-item-created', this._onTagCreated);
 
     this.removeEventListener('phrases-fetched', this._onPhraseFetched);
-    this.removeEventListener('tags-received', this._onTagsReceived);
-    this.removeEventListener('reminders-received', this._onRemindersReceived);
+    // this.removeEventListener('tags-received', this._onTagsReceived);
 
     document.removeEventListener('app:ready', this._onAppReady);
   }
@@ -180,7 +178,6 @@ class NewPhraseTab extends HTMLElement {
       this._organizingBody.style.overflow = "hidden"; 
       this._organizingHeader.querySelector('.arrowDown').classList.toggle("hidden");
       this._organizingHeader.querySelector('.arrowRight').classList.toggle("hidden");
-      //this._organizingBody.style.display = "block";
   }
   // collect metadata from combo and tag-note
   _onTagSelectionChange(e) {
@@ -196,27 +193,40 @@ class NewPhraseTab extends HTMLElement {
     console.log(data);
 
     const activeUser = LocalStorage.get('activeUser');
+    const activeLang = LocalStorage.get('activeLang');
     const reminderText = this.reminderText.value;
     const tags = this.tagSelection.value;
-    const { phrases, soundBlobs } = transformFinalResults(data, activeUser, reminderText, tags, 'es');
+    // console.log(tags);
+    const { phrases, soundBlobs } = transformFinalResults(data, activeUser, reminderText, tags, activeLang);
     console.log(`phrases`,phrases);
     console.log(`soundBlobs`,soundBlobs);
-    // Example usage:
-    // const payload = buildUpdateImagePayload(phrases);
-    // const batches = chunkArray(payload.items, 20);
-    // console.log(payload);
-    // console.log(batches);
-    // for (const batch of batches) {
-    //    const data = await AuthManager.callApi(CONFIG.API_UPDATE_IMGURL, {
-    //     method: 'POST', 
-    //     headers: { 'Content-Type': 'application/json' },
-    //     body: JSON.stringify({ items: batch })
-    //   });
-    //   console.log(data);
-    // }
+
+    this.savePhraseIDs = savePhrasesToDB(phrases);
+    
+    this.saveSoundBlobIDs = saveSoundBlobToDB(soundBlobs);
+
+    console.log(this.savePhraseIDs);
+    console.log(this.saveSoundBlobIDs);
+    // this.branchPhrases = await Promise.all(
+    //   phrases.map(phrase => branchPhraseWorkspace(phrase))
+    // );
+    // console.log(this.branchPhrases);    
+    // console.log(this._container); 
+
+    // this.fcPhraseListEditor = document.createElement('fc-phrase-list-editor');
+    // this._container.appendChild(this.fcPhraseListEditor);
+    // this.fcPhraseListEditor.open(this.branchPhrases);
 
     this.output.textContent = JSON.stringify(phrases, null, 2);
 }
+
+  async _onOpenPhraseListEditor(e) {      
+    this._phrasesData = await getAllPhrasesFromUserID();
+    this.fcPhraseListEditor = document.createElement('fc-phrase-list-editor');
+    this._container.appendChild(this.fcPhraseListEditor);
+    this.fcPhraseListEditor.open(this._phrasesData);
+  }
+
 
   async _onSearchClick() {
     const input = this.searchBox.value.trim();
@@ -244,88 +254,51 @@ class NewPhraseTab extends HTMLElement {
   }
 
   _onTagsReceived (e) {
-      const { options, selection } = e.detail;
-      this.tagSelection.options = options;
-      this.tagSelection.value = selection;
-  }
-
-  _onRemindersReceived (e) {
-      const { suggestions, value } = e.detail;
-      console.log(e.detail);
-      this.reminderText.setData(suggestions); // local suggestions
-      this.reminderText.setValue(value); // sets default text
+      // const { options, selection } = e.detail;
+      // this.tagSelection.options = options;
+      // this.tagSelection.value = selection;
   }
 
   _onAppReady () {
     this._hydrateTagsAndRiminerFromIndexDB();
+    
   }
 
   _hydrateTagsAndRiminerFromIndexDB() {
+    this.tagSelection.loadTagsForNewPhrases();
+    this.reminderText._getDraftReminderFromIndexDB();
     // ✅ Emit event instead of calling API directly
     console.log(`dispatech Event tags-requested`);    
-    this.dispatchEvent(new CustomEvent('tags-requested', {
-      detail: { origin: this },
-      bubbles: true,
-      composed: true
-    }));   
-
-    this.dispatchEvent(new CustomEvent('reminders-requested', {
-      detail: { origin: this },
-      bubbles: true,
-      composed: true
-    }));  
+    // this.dispatchEvent(new CustomEvent('tags-requested', {
+    //   detail: { origin: this },
+    //   bubbles: true,
+    //   composed: true
+    // }));    
   }
 
-    _onReminderQueryChanged(e) {
-    const { query, method } = e.detail;
-    this.dispatchEvent(new CustomEvent('reminder-query-changed', {
-      detail: { query, method, origin: this },
-      bubbles: true,
-      composed: true
-    }));
-  }
+  // _onTagDeleted(e) {
+  //   this.dispatchEvent(new CustomEvent('tag-deleted', {
+  //     detail: { value: e.detail.value, options: e.detail.options, origin: this },
+  //     bubbles: true,
+  //     composed: true
+  //   }));
+  // }
 
-  _onReminderSuggestionSelected(e) {
-    const { label, value } = e.detail;
-    this.dispatchEvent(new CustomEvent('reminder-suggestion-selected', {
-      detail: { label, value, origin: this },
-      bubbles: true,
-      composed: true
-    }));
-  }
+  // _onTagsSelected(e) {
+  //   this.dispatchEvent(new CustomEvent('tags-selected', {
+  //     detail: { value: e.detail.value, origin: this },
+  //     bubbles: true,
+  //     composed: true
+  //   }));
+  // }
 
-  _onReminderOptionsLoaded(e) {
-    const { value, method } = e.detail;
-    this.dispatchEvent(new CustomEvent('reminder-options-loaded', {
-      detail: { value, method, origin: this },
-      bubbles: true,
-      composed: true
-    }));
-  }
-
-  _onTagDeleted(e) {
-    this.dispatchEvent(new CustomEvent('tag-deleted', {
-      detail: { value: e.detail.value, options: e.detail.options, origin: this },
-      bubbles: true,
-      composed: true
-    }));
-  }
-
-  _onTagsSelected(e) {
-    this.dispatchEvent(new CustomEvent('tags-selected', {
-      detail: { value: e.detail.value, origin: this },
-      bubbles: true,
-      composed: true
-    }));
-  }
-
-  _onTagCreated(e) {
-    this.dispatchEvent(new CustomEvent('tag-created', {
-      detail: { value: e.detail.value, options: e.detail.options, origin: this },
-      bubbles: true,
-      composed: true
-    }));
-  }
+  // _onTagCreated(e) {
+  //   this.dispatchEvent(new CustomEvent('tag-created', {
+  //     detail: { value: e.detail.value, options: e.detail.options, origin: this },
+  //     bubbles: true,
+  //     composed: true
+  //   }));
+  // }
 
 }
 

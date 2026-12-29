@@ -1,8 +1,12 @@
-import {tableData} from './../../Testers/phraseList.js';
+// import {tableData} from './../../Testers/phraseList.js';
 import { CONFIG } from './../../config/config.js';
+import Database from '../../core/database.js';
+import {getAllPhrasesFromUserID} from './workspaceBranching.js';
 
-export async function createChips(relatedPhrases, dataset = tableData) {   
-  const enrichObject = await enrichRelatedPhrases(relatedPhrases);
+
+
+export async function createChips(relatedPhrases, dataset) {   
+  const enrichObject = await enrichRelatedPhrases(relatedPhrases,dataset);
   const chipContainer = document.createElement('div');
   enrichObject.forEach(object=> {
     const chip = document.createElement('span');
@@ -19,8 +23,10 @@ export async function createChips(relatedPhrases, dataset = tableData) {
  * Put corresponding phrases to the related_phrases array from a dataset.
 
  */
-export async function enrichRelatedPhrases(relatedPhrases, dataset = tableData) { 
+export async function enrichRelatedPhrases(relatedPhrases, dataset) { 
   if (!Array.isArray(relatedPhrases) || !Array.isArray(dataset)) {
+    // console.log(relatedPhrases, dataset);
+    return [];
     throw new TypeError("Both phraseIDs and dataset must be arrays.");
   }
 

@@ -92,7 +92,7 @@ class SmartDragdrop extends HTMLElement {
     // hide view Option if there is only 1 option
     if (this._viewOption.length===1) this._viewOptionDropdown.style.display = "none";
     // hide Multi selection mode on desktop:
-    console.log(getDeviceType_Robust());
+    // console.log(getDeviceType_Robust());
     if (getDeviceType_Robust() === "mobile" || getDeviceType_Robust() === "tablet") {} else 
     this._selectionMode.style.display = "none";
 

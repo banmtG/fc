@@ -1,5 +1,5 @@
 // appState.js module
-import { LocalStorageManager } from './../stores/localStorage.js';
+import { LocalStorageManager } from '../stores/localStorage.js';
 
 // Define the central state object that holds global app settings
 const appState = {

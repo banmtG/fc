@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>FC Reminder Module Tester</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">  
+
+  <!-- Shoelace core CSS and JS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.20.1/cdn/themes/light.css" />
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.20.1/cdn/shoelace.js"></script>
+
+  <style>
+    body {
+      font-family: sans-serif;
+      padding: 2rem;
+      max-width: 600px;
+      margin: auto;
+      background-color: #f4f6f8;
+    }
+    .card {
+      background: white;
+      padding: 1.5rem;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      margin-bottom: 1.5rem;
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 1.25rem;
+      color: #333;
+    }
+    .log-box {
+      background: #1e1e1e;
+      color: #00ff66;
+      padding: 1rem;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.9rem;
+      height: 150px;
+      overflow-y: auto;
+    }
+    button {
+      margin-top: 1rem;
+      padding: 0.5rem 1rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Test FC Reminder Module</h2>
+    <!-- Place your component here -->
+    <fc-reminder-module size="small" min-chars="1" placeholder="Type a reminder..." id="reminderModule"></fc-reminder-module>
+    
+    <div class="btn-group">
+      <button id="saveNormalBtn" class="primary">Save as Normal Reminder</button>
+      <button id="setUserBtn">Switch Active User</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Event Log</h2>
+    <div id="logBox" class="log-box">Waiting for events...</div>
+  </div>
+  <fc-reminder-module size="large" min-chars="4" placeholder="Type a reminder..." id="reminderModule1"></fc-reminder-module>
+
+   <fc-reminder-module size="large" min-chars="4" placeholder="Type a reminder..." id="reminderModule2"></fc-reminder-module>
+
+<script type="module">
+  // Import your module component (adjust path if necessary based on file location)
+
+  import "../components/fc/reminder-module.js";
+  import LocalStorage from "../core/local-storage.js";
+  import Database from '../core/database.js';  
+
+
+  const db = await Database.init();
+  console.log(db);
+
+  const logBox = document.getElementById('logBox');
+  function log(message, data = '') {
+    const time = new Date().toLocaleTimeString();
+    const formatted = typeof data === 'object' ? JSON.stringify(data) : data;
+    logBox.innerHTML += `[${time}] ${message} ${formatted}<br>`;
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  // Set a mock active user on load if not set
+  if (!LocalStorage.get('activeUser')) {
+    LocalStorage.set('activeUser', 'user-ecb0b126-de76-11f0-9b1e-e43d1a3de858');
+    log('Initialized default activeUser in LocalStorage.');
+  }
+
+  // Quick button to change active user for testing
+  document.getElementById('setUserBtn').addEventListener('click', () => {
+    LocalStorage.set('activeUser', 'user-test-' + Math.floor(Math.random() * 1000));
+    log('Switched activeUser. Reload page to see hydration updates.');
+  });
+
+  // Listen to events dispatched by fc-reminder-module
+  const reminderModule = document.getElementById('reminderModule');
+  const reminderModule1 = document.getElementById('reminderModule1');
+
+  await reminderModule._getDraftReminderFromIndexDB();
+
+  const currentReminder = "hello kitty";
+  reminderModule1.setValue(currentReminder);
+ //Force an immediate save without waiting 1 second (useful for parent actions or tests):
+
+  reminderModule.addEventListener('reminder-activity-changed', (e) => {
+   console.log(e.detail);
+  });
+
+  // --- NEW: Button handler to commit current input text as a normal reminder ---
+  document.getElementById('saveNormalBtn').addEventListener('click', async () => {
+    const currentText = reminderModule.value?.trim();
+    console.log(currentText);
+    const userID = LocalStorage.get('activeUser');
+
+    if (!currentText) {
+      alert('Please type a reminder text first!');
+      return;
+    }
+
+    if (!userID) {
+      alert('No active user found!');
+      return;
+    }
+
+    try {
+      // 1. Add normal reminder to database (isDraft is omitted / false, text field used)
+      // const db = await Database.init();
+      // console.log(db);
+      await Database.addReminder({
+        userID,
+        isDraft:false,
+        text: currentText,
+        createdAt: new Date()
+      });
+
+      log(`Successfully saved normal reminder: "${currentText}"`);
+      alert(`Reminder committed: "${currentText}"`);
+
+      // Optional: Clear or reset input after saving if desired
+      // typeaheadInput.setValue('');
+    } catch (err) {
+      log('Error saving normal reminder:', err);
+      console.error(err);
+    }
+  });
+
+
+
+
+</script>
+
+</body>
+</html>

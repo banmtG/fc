@@ -39,7 +39,10 @@ export function toggleSelection(shadowRoot, rowMap, selectedSet, id, multi) {
 // Emit selection change (aggregate list of selected IDs)
 export function emitSelectionChanged(component, selectedSet) {
   const ids = Array.from(selectedSet);
-  component.dispatchEvent(new CustomEvent("row-selected", { detail: { ids } }));
+  component.dispatchEvent(new CustomEvent("row-selected", { detail: { ids }, 
+    bubbles: true,
+    composed: true
+  }));
 }
 
 

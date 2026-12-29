@@ -2,13 +2,12 @@ import { getUUID } from './../utils/id.js';
 import { processImage } from "./../imageProcessor/imageProcessor.js"; // your pipeline helper
 import Database from './../../core/database.js';
 
-
 /**
  * Build payload for updateImage.php, including ONLY entries missing imgUrls.
  * - An entry is considered missing if imgUrls is undefined, null, or an empty array.
  * - noLiveUrls is derived from current imgUrls length (0 when missing).
  *
- * @param {Array} finalResults - entries from searchDicts
+ * @param {Array} finalResults entries from searchDicts
  * @returns {{ items: Array<{ phraseID:number, phrase:string, returning_phrase:string|null, defi:boolean, search_query:string, noLiveUrls:number }> }}
  */
 export function buildUpdateImagePayload(finalResults) {
@@ -27,8 +26,8 @@ export function buildUpdateImagePayload(finalResults) {
         phrase: entry.phrase,
         returning_phrase: entry.returning_phrase ?? null,
         defi: !!entry.defi,
-        search_query: '',           // default; can be filled if you support custom queries
-        noLiveUrls: liveCount       // 0 for missing/empty, otherwise current count
+        search_query: '',          // default; can be filled if you support custom queries
+        noLiveUrls: liveCount      // 0 for missing/empty, otherwise current count
       };
     });
 
@@ -44,28 +43,22 @@ export function chunkArray(arr, size) {
 
 
 export async function checkImagesAlive(arrOfObjects) {
-  
-  let totalAlive = 0, totalCompactAlive =0;
+  let totalAlive = 0, totalCompactAlive = 0;
   
   try {
-    // Map to promises
-    const promises = arrOfObjects.map(async (item, index) => {
+    const promises = arrOfObjects.map(async (item) => {
       const result = await checkImage(item.url, { mode: "head", timeout: 3000 });
       if (result.ok) {
         totalAlive++;
-        if (item.source==="compact") totalCompactAlive++;
+        if (item.source === "compact") totalCompactAlive++;
         return item;
       } else {
         console.log("Image is broken:", result.url);
-        return null; // or skip
+        return null;
       }
     });
 
-    // Wait for all promises to resolve
     const resolved = await Promise.all(promises);
-    console.log(totalAlive);
-    console.log(totalCompactAlive);
-    // Filter out nulls
     return { 
         aliveItems: resolved.filter(Boolean),
         totalAlive,
@@ -79,21 +72,12 @@ export async function checkImagesAlive(arrOfObjects) {
 
 /**
  * Check if an image URL is alive.
- * @param {string} url - The image URL to check.
- * @param {object} options - { mode: "head" | "full", timeout: number }
+ * @param {string} url The image URL to check.
+ * @param {object} options { mode: "head" | "full", timeout: number }
  * @returns {Promise<{url: string, ok: boolean, timeout?: boolean}>}
- * // Fast header check, 1 second timeout
-const result1 = await checkImage("https://example.com/img.jpg", { mode: "head", timeout: 1000 });
-console.log(result1); // { url: "...", ok: true/false, timeout?: true }
-
-// Full load check, 5 second timeout
-const result2 = await checkImage("https://example.com/img.jpg", { mode: "full", timeout: 5000 });
-console.log(result2); // { url: "...", ok: true/false, timeout?: true }
-
  */
 export async function checkImage(url, { mode = "head", timeout = 3000 } = {}) {
   if (mode === "head") {
-    // Fast HEAD request
     const controller = new AbortController();
     const id = setTimeout(() => controller.abort(), timeout);
 
@@ -106,7 +90,6 @@ export async function checkImage(url, { mode = "head", timeout = 3000 } = {}) {
       return { url, ok: false, timeout: err.name === "AbortError" };
     }
   } else {
-    // Full image load
     return new Promise((resolve) => {
       const img = new Image();
       let timer = setTimeout(() => {
@@ -129,21 +112,19 @@ export async function checkImage(url, { mode = "head", timeout = 3000 } = {}) {
   }
 }
 
-
-
-export function normalizeUrlsDataFromServer(phrase,arr) {
+export function normalizeUrlsDataFromServer(phrase, arr) {
   const result = [];  
 
   arr?.forEach(url => {    
     if (url.includes("http")) {
-      result.push( {
-        id: `${phrase.slice(0,phrase.length<8? phrase.length : 8)}_${getUUID(6)}`,
+      result.push({
+        id: `${phrase.slice(0, phrase.length < 8 ? phrase.length : 8)}_${getUUID(6)}`,
         t: "web",
         url: url
       });
     } else {      
-      result.push( {
-        id: `${phrase.slice(0,phrase.length<8? phrase.length : 8)}_${getUUID(6)}`,
+      result.push({
+        id: `${phrase.slice(0, phrase.length < 8 ? phrase.length : 8)}_${getUUID(6)}`,
         t: "web",
         source: "compact",
         url: reverseTransform(url)       
@@ -153,53 +134,35 @@ export function normalizeUrlsDataFromServer(phrase,arr) {
   return result;
 }
 
-
 export function reverseTransform(shortCode) {
   try {
-  const [style, payload] = shortCode.split(":"); // Split into style and identifier
+    const [style, payload] = shortCode.split(":"); 
+    const match = payload?.match(/^(tse\d+)_([A-Z]{3})\.([A-Za-z0-9%._\-]+)/);
+    if (!match) throw new Error("Invalid short code format");
 
-  // Match expected pattern: e.g., "tse1_OIP.abc123"
-  const match = payload?.match(/^(tse\d+)_([A-Z]{3})\.([A-Za-z0-9%._\-]+)/);
-  if (!match) throw new Error("Invalid short code format");
+    const tse = match[1];  
+    const type = match[2];  
+    const id = match[3];    
+    const suffix = "?w=400&c=7&r=0&o=5&pid=1.7";
 
-  const tse = match[1];   // tse server identifier
-  const type = match[2];  // typically OIP or OIF
-  const id = match[3];    // encoded image ID
-
-  // URL suffix with common image rendering parameters
-  const suffix = "?w=400&c=7&r=0&o=5&pid=1.7";
-
-  // Return different base URLs depending on the style type
-  if (style === "p") {
-    return `https://${tse}.mm.bing.net/th/id/${type}.${id}${suffix}`;
-  } else if (style === "q") {
-    return `https://${tse}.mm.bing.net/th?id=${type}.${id}${suffix}`;
-  } else {
-    throw new Error("Unknown style type in short code"); // Error handling
-  }
+    if (style === "p") {
+      return `https://${tse}.mm.bing.net/th/id/${type}.${id}${suffix}`;
+    } else if (style === "q") {
+      return `https://${tse}.mm.bing.net/th?id=${type}.${id}${suffix}`;
+    } else {
+      throw new Error("Unknown style type in short code"); 
+    }
   } catch (e) {
     console.log(e);
   }
-
 }
 
-export async function downloadAndSaveImages(component, phraseID, phrase, items) {
+/**
+ * Downloads and stages images in-memory (stagedBlobsMap) or saves directly if no map provided.
+ */
+export async function downloadAndSaveImages(component, phraseID, phrase, items, stagedBlobsMap = null) {
   const success = [];
   const failed = [];
-
-  await Database.init();
-
-  const existingRecords = await Database.getImagesByPhrase(phraseID);
-  let record = existingRecords[0];
-
-  if (!record) {
-    record = {
-      imgID: `${phrase.slice(0, phrase.length < 10 ? phrase.length : 10)}_${getUUID(10)}`,
-      phraseID,
-      phrase,
-      blob: []
-    };
-  }
 
   for (const item of items) {
     try {
@@ -210,10 +173,7 @@ export async function downloadAndSaveImages(component, phraseID, phrase, items) 
       let finalBlob = rawBlob;
       let meta = { skippedProcessing: false };
 
-      // Detect GIF or animated WebP
       if (rawBlob.type === "image/gif" || rawBlob.type === "image/webp") {
-        // Skip compression/resizing to preserve animation
-        console.log(`animated photo`);
         meta.skippedProcessing = true;
         meta.size = rawBlob.size;
       } else {
@@ -226,17 +186,41 @@ export async function downloadAndSaveImages(component, phraseID, phrase, items) 
         meta = processed.meta;
       }
 
-      const existing = record.blob.find(b => b.id === item.id);
-      if (existing) {
-        existing.blob = finalBlob;
+      const blobEntry = { 
+        id: item.id, 
+        blob: finalBlob, 
+        updatedAt: Date.now() 
+      };
+
+      if (stagedBlobsMap) {
+        // Stage in memory
+        stagedBlobsMap.set(item.id, blobEntry);
       } else {
-        record.blob.push({ id: item.id, blob: finalBlob });
+        // Immediate fallback save to DB
+        await Database.init();
+        const existingRecords = await Database.getImagesByPhrase(phraseID);
+        let record = existingRecords[0];
+        if (!record) {
+          record = {
+            imgID: `${phrase.slice(0, phrase.length < 10 ? phrase.length : 10)}_${getUUID(20)}`,
+            phraseID,
+            phrase,
+            blob: []
+          };
+        }
+        const existing = record.blob.find(b => b.id === item.id);
+        if (existing) {
+          existing.blob = finalBlob;
+          existing.updatedAt = Date.now();
+        } else {
+          record.blob.push(blobEntry);
+        }
+        await Database.saveImageBlob(record);
       }
 
-      await Database.saveImageBlob(record);
       success.push({ ...item, meta });
-      console.log(success);
     } catch (err) {
+      console.error("Failed to process image:", err);
       failed.push(item);
     }
   }
@@ -244,29 +228,33 @@ export async function downloadAndSaveImages(component, phraseID, phrase, items) 
   return { success, failed };
 }
 
-
-
 export async function removeImageBlobEntry(phraseID, blobIDs) {
   try {
     await Database.init();
     const records = await Database.getImagesByPhrase(phraseID);
     if (!records || !records.length) return false;
     const record = records[0];
-    // Build a Set for O(1) lookups
     const removeSet = new Set(blobIDs);
-    // Filter once
-    // console.log(removeSet);
     record.blob = record.blob.filter(b => !removeSet.has(b.id));
-    // console.log(record);
+    record.updatedAt = Date.now();
     await Database.saveImageBlob(record);
     return true;
   } catch (e) {
     return `Error: ${e}`;
   }
-  
 }
 
-export async function getBlobImageUrl(phraseID, blobID, timer = 120) {
+export async function getBlobImageUrl(phraseID, blobID, stagedBlobsMap = null, timer = 120) {
+  // 1. Check in-memory staging map first (Zero DB reads during editing)
+  if (stagedBlobsMap && stagedBlobsMap.has(blobID)) {
+    const entry = stagedBlobsMap.get(blobID);
+    const blob = entry.blob || entry;
+    const url = URL.createObjectURL(blob);
+    setTimeout(() => URL.revokeObjectURL(url), timer * 1000);
+    return url;
+  }
+
+  // 2. Fallback to DB
   await Database.init();
   const records = await Database.getImagesByPhrase(phraseID);
   const record = records[0];
@@ -276,26 +264,57 @@ export async function getBlobImageUrl(phraseID, blobID, timer = 120) {
   if (!blobObj) return null;
 
   const url = URL.createObjectURL(blobObj.blob);
-
-  // Schedule cleanup after `timer` seconds
   setTimeout(() => {
     URL.revokeObjectURL(url);
-    console.log(`Revoked blob URL after ${timer}s:`, url);
   }, timer * 1000);
 
   return url;
 }
 
-
-export async function normalizeBlobItems(entry) {
+export async function normalizeBlobItems(entry, stagedBlobsMap = null) {
   const cooked = await Promise.all(entry.image.data.map(async item => {
     if (item.t === "web") {
       return { ...item, url: item.url };
     } else {
-      const blobUrl = await getBlobImageUrl(entry.phraseID, item.id); // returns blob:... URL
+      const blobUrl = await getBlobImageUrl(entry.phraseID, item.id, stagedBlobsMap); 
       return { ...item, url_blob: blobUrl };
     }
   }));
   return { ...entry, image: { data: cooked } };
 }
 
+/**
+ * Checks if the staged image blobs map differs from the initial DB snapshot IDs.
+ */
+export function hasImageBlobChanges(initialBlobIds, stagedBlobs) {
+  const currentIds = Array.from(stagedBlobs.keys());
+  if (currentIds.length !== initialBlobIds.size) return true;
+  for (const id of currentIds) {
+    if (!initialBlobIds.has(id)) return true;
+  }
+  return false;
+}
+
+/**
+ * Commits the in-memory staged image blobs to IndexedDB once upon confirm.
+ */
+export async function commitStagedImageBlobs(phraseID, phrase, stagedBlobs) {
+  await Database.init();
+  const records = await Database.getImagesByPhrase(phraseID);
+  let record = records[0];
+
+  if (!record) {
+    record = {
+      imgID: `${phrase.slice(0, Math.min(phrase.length, 10))}_${getUUID(20)}`,
+      phraseID,
+      phrase,
+      blob: []
+    };
+  }
+
+  record.updatedAt = Date.now();
+  record.blob = Array.from(stagedBlobs.values());
+
+  await Database.saveImageBlob(record);
+  return record;
+}

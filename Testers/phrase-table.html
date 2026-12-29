@@ -6,7 +6,7 @@
   <title>SmartTable + Host Demo</title>
 
   <!-- Smart-table is imported by phrase-table.js -->
-  <script type="text/javascript" src="./phraseList.js"></script>
+  <script type="module" src="./phraseList.js"></script>
   <script type="module" src="./../components/fc/phrase-table.js"></script>
 </head>
 <body>
@@ -14,7 +14,7 @@
 
   <script type="module">
     // Feed data into the host component; it will map, filter, and page internally
-
+    import { tableData } from "./phraseList.js"
 
     const host = document.getElementById("phr");
     // Assume phraseList.js defines global tableData

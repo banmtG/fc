@@ -1,9 +1,11 @@
 import  './../smart/extended-smart-table/extended-smart-table.js';
-import { tableData } from './../../Testers/phraseList.js';
 import Sortable from './../lib/sortableJS/sortable.complete.esm.js';
 import Fuse from "./../lib/fuse/fuse.mjs";    
 import './../smart/smart-dialog.js';
 import {CONFIG} from './../../config/config.js';
+import Database from '../../core/database.js'; 
+import {getAllPhrasesFromUserID} from '../../js/data_services/workspaceBranching.js';
+
 
 const typeColorMap = Object.fromEntries(CONFIG.RELATED_TYPE.map(ct => [ct.type, ct.bg]));
 const cssUrl = new URL("./connecting-phrase.css", import.meta.url);
@@ -53,10 +55,11 @@ class ConnectingPhrase extends HTMLElement {
     // this.render();
   }
 
-  open(entry) {
+  async open(entry) {
     this._entry = entry;
-    this._loadPhrasesFromDataBase();    
+    await this._loadPhrasesFromDataBase();    
     this._hydrateSuggestedContainer();
+    this._dataset
     this._hydrateTable();
     
     requestAnimationFrame(() => {   
@@ -69,8 +72,10 @@ class ConnectingPhrase extends HTMLElement {
   
   get data() { return this._entry }
 
-  _loadPhrasesFromDataBase() {
-    this._data = tableData;
+  async _loadPhrasesFromDataBase() {
+    // await Database.init();
+    this._data = await getAllPhrasesFromUserID();
+    console.log(this._data);
     this._unConnecting_phrases_forFuseSearch = this._data.map(item => {    
         return { phrase: item.phrase, phraseID: item.phraseID }     
     });       
@@ -160,6 +165,7 @@ _hydrateSuggestedContainer() {
       container.appendChild(el);
     }
   });
+
   if (this._suggested_ConnectingPhrases.length>0) {
     //console.log(this._suggested_ConnectingPhrases);
     this._entryPhrase.innerHTML = `<i>Similar to <b>${this._entry.phrase}</b>? Double tap to connect!</i>`;
@@ -471,6 +477,7 @@ _hydrateSuggestedContainer() {
     //this._result = [];
     //nodeLinked.forEach(el => { this._result.push(el.dataset.id); });
     //this._entry.connecting_phrases = this._result;
+    console.log(this._entry);
     this.dispatchEvent(
       new CustomEvent('related-phrases-updated', { 
         detail: this._related_phrases_map.map(item=> {return { id: item.id, type: item.type }}), 

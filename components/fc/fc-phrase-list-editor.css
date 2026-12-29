@@ -1,0 +1,220 @@
+/* :host {
+  display: block;
+  color: var(--sl-color-neutral-700);
+  font-family: var(--sl-input-font-family);
+  box-sizing: border-box;
+
+  
+} */
+
+ :host {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; 
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.4);
+    z-index: 1000;
+    animation: fadeIn 0.3s ease-out;
+  }
+
+/* Desktop / Tablet Landscape */
+.main-container  {
+  display: flex;
+  background: rgba(174, 174, 174, 0.5);
+  min-height: 0;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 15px 15px 15px 15px;  
+}
+
+.panel {
+  padding: 5px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap:2px;
+}
+
+#organizingBody {
+  
+}
+
+.top-panel {
+  display: flex;
+  flex-direction: row;  
+  justify-content: space-between;
+  background-color: var(--light1-color);
+  flex: 0 0 20px;     /* fixed 20px height */
+}
+
+.top-panel .header {
+  padding: 2px;
+  font-weight: bold;
+}
+
+.top-panel .backBtn {
+    display: none;
+}
+
+.closeX {
+  position: absolute;
+  top: 0px;
+  right: 0px;
+  background: rgba(0, 0, 0, 0.3);
+  height: 25px;
+  width: 30px;
+  display: flex;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.middle-panel {
+  flex: 1;
+  min-height: 0;      /* important if it contains scrollable content */
+  overflow: auto;
+}
+
+  .bottom-panel {
+    flex: 0 0 20px;     /* fixed 20px height */
+    display: flex;  /* none */
+  }
+
+.panel-primary {
+  flex: 1;
+  background: #f6f6f6;
+  border-right: 1px solid #c3c3c3;
+}
+
+.panel-secondary {
+  flex: 1;
+  background: #fff;
+  position: relative;
+  display:flex;
+}
+
+.close-btn {
+  display: none;
+}
+
+  #carousel {
+    padding: 5px;
+    display: none;
+    flex-direction: row;
+    gap: 5px;
+    flex-wrap: nowrap;
+    overflow-y: scroll;
+    cursor: pointer;
+    user-select: none;
+    
+  }
+
+  .caroursel_item {
+    padding: 5px;
+    flex: none;    
+  }
+
+  .caroursel_item.select {
+    background-color: #111;
+    color: #fff;
+    border-radius: 2px;
+    /* Layer tight and wide blurs for a realistic neon effect */
+    box-shadow: 
+      0 0 5px #00f3ff,
+      0 0 15px #00f3ff  
+  }
+
+/* Mobile Portrait */
+
+
+/* scrollbar */
+::-webkit-scrollbar {
+  width: 1px;
+  height: 1px;
+}
+
+::-webkit-scrollbar-track {
+  -webkit-box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
+  -webkit-border-radius: 10px;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  -webkit-border-radius: 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.3);
+  -webkit-box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.5);
+}
+
+::-webkit-scrollbar-thumb:window-inactive {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+@media (orientation: portrait), (max-width: 804px) {
+
+  :host {
+      padding: 5px
+  }
+
+  .closeX {
+      display: none;
+  }
+
+  .top-panel .backBtn {
+    display: block;
+  }
+
+  .main-container {
+    padding:5px 15px 15px 5px;  
+    position: relative;
+    display: block;
+    box-sizing: border-box;
+  }
+
+  .panel {
+    height: 100%;
+  }
+
+  .bottom-panel {
+    flex: 0 0 20px;     /* fixed 20px height */
+    display: flex;
+  }
+  /*
+    When detail is active:
+    hide first panel and show second panel
+  */
+
+
+
+  .show {
+    display: flex;
+  }
+
+  .hide {
+    display: none;
+  }
+
+  .close-btn {
+    display: block;
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    border: none;
+    background: transparent;
+    font-size: 1.5rem;
+    cursor: pointer;
+  }
+
+  #carousel {  
+    display: flex;  
+  }
+}
+
+

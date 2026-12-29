@@ -2,6 +2,8 @@
 import { checkMedia } from './../utils/urls.js';
 import { getUUID } from './../utils/id.js';
 import Database from './../../core/database.js';
+import { getCommitTimestampUTC } from './../utils/time.js';
+
 
 // Define a mapping of domain substrings to provider names
 const ORIGIN_MAP = {
@@ -66,7 +68,7 @@ export async function mapTableSoundData(phraseID, soundArray) {
     unique.map(async (item, index) => {
       const { origin, accent } = await getSoundOriginAndAccent(item);
       let alive;
-      if (item.t==="web") alive = await checkMedia(item.url,"audio",200);  
+      if (item.t==="web") alive = await checkMedia(item.url,"audio",700);  
       return { ...item, origin, accent, order: index, ...(alive? { alive: alive} : {}) };
     })
   );
@@ -132,7 +134,7 @@ export async function downloadAndSaveSound(component, phraseID, phrase, items) {
 
   if (!record) {
     record = {
-      soundID: `${phrase.slice(0, phrase.length < 10 ? phrase.length : 10)}_${getUUID(10)}`,
+      soundID: `${phrase.slice(0, phrase.length < 10 ? phrase.length : 10)}_${getUUID(20)}`,
       phraseID,
       phrase,
       blob: []
@@ -321,6 +323,7 @@ export function playSoundFromUrl(url) {
 
   return audio; // return the element if you want to attach controls
 }
+
 export async function getUrlFromSoundItem(component, phraseID, targetID, timer = 120) {
   const targetObject = component._smartTable._raw.find(obj => obj.id === targetID);
   if (!targetObject) {
@@ -333,7 +336,23 @@ export async function getUrlFromSoundItem(component, phraseID, targetID, timer =
     return targetObject.url;
   }
 
-  // Otherwise, load blob from database
+  // 1. Check component's in-memory staging map first (handles both new and loaded items)
+  if (component._stagedBlobs && component._stagedBlobs.has(targetID)) {
+    const stagedEntry = component._stagedBlobs.get(targetID);
+    // Support both object structure ({blob, updatedAt}) and raw blob fallback
+    const rawBlob = stagedEntry.blob || stagedEntry; 
+    const blobUrl = URL.createObjectURL(rawBlob);
+
+    // Schedule cleanup after `timer` seconds
+    setTimeout(() => {
+      URL.revokeObjectURL(blobUrl);
+      console.log("Revoked blob URL:", blobUrl);
+    }, timer * 1000);
+
+    return blobUrl;
+  }
+
+  // 2. Fallback to database just in case
   try {
     const records = await Database.getSoundsByPhrase(phraseID);
     if (!records || !records.length) return null;
@@ -344,10 +363,8 @@ export async function getUrlFromSoundItem(component, phraseID, targetID, timer =
       const blob = soundBlobs.blob;
       const blobUrl = URL.createObjectURL(blob);
 
-      // Schedule cleanup after `timer` seconds
       setTimeout(() => {
         URL.revokeObjectURL(blobUrl);
-        console.log("Revoked blob URL:", blobUrl);
       }, timer * 1000);
 
       return blobUrl;
@@ -361,15 +378,34 @@ export async function getUrlFromSoundItem(component, phraseID, targetID, timer =
   }
 }
 
-export async function playSoundFromURLorBlob(component, phraseID, targetID) {
+export async function playSoundFromURLorBlob(component, phraseID, targetID, onPlayStateChange) {
   const url = await getUrlFromSoundItem(component, phraseID, targetID);
   if (!url) {
     console.warn("No URL or blob available for id:", targetID);
-    return;
+    if (onPlayStateChange) onPlayStateChange(false);
+    return null;
   }
-  playSoundFromUrl(url);
-}
 
+  const audio = new Audio(url);
+  if (onPlayStateChange) onPlayStateChange(true);
+
+  audio.onplay = () => console.log("[playSound] started:", url);
+  audio.onended = () => {
+    console.log("[playSound] finished:", url);
+    if (onPlayStateChange) onPlayStateChange(false);
+  };
+  audio.onerror = (e) => {
+    console.error("[playSound] error:", e);
+    if (onPlayStateChange) onPlayStateChange(false);
+  };
+
+  audio.play().catch(err => {
+    console.error("[playSound] play() failed:", err);
+    if (onPlayStateChange) onPlayStateChange(false);
+  });
+
+  return audio;
+}
 
 export function normalizeSoundUrlsDataFromServer(phrase, arr) {
   const result = [];
@@ -438,41 +474,176 @@ export function calculateNewOrder(arr, position) {
   return (prevOrder + nextOrder) / 2;
 }
 
+// Helper to convert browser Blob to Base64 string
+export async function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
 
-// /**
-//  * Check a single blob entry and normalize it.
-//  * @param {any} blobEntry - Could be a Blob, a base64 string, or an object { url: "...", blob: "..." }
-//  * @returns {{ isBlob: boolean, url?: string, blob: Blob|string }}
-//  */
-// function inspectBlob(blobEntry) {
-//   // Case 1: actual Blob object
-//   if (blobEntry instanceof Blob) {
-//     return {
-//       isBlob: true,
-//       blob: blobEntry
-//     };
-//   }
+export async function exportSoundBlobsAsJSONFiles() {
+  await Database.init();
 
-//   // Case 2: object with url + base64
-//   if (blobEntry && typeof blobEntry === "object" && "url" in blobEntry && "blob" in blobEntry) {
-//     return {
-//       isBlob: false,
-//       url: blobEntry.url,
-//       blob: blobEntry.blob
-//     };
-//   }
+  // 1. Fetch all records from the "soundBlobs" store
+  const soundBlobs = await new Promise((resolve, reject) => {
+    const tx = Database.db.transaction("soundBlobs", "readonly");
+    const store = tx.objectStore("soundBlobs");
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = (e) => reject(e.target.error);
+  });
 
-//   // Case 3: plain base64 string
-//   if (typeof blobEntry === "string") {
-//     return {
-//       isBlob: false,
-//       blob: blobEntry
-//     };
-//   }
+  if (!soundBlobs.length) {
+    console.log("No soundBlobs found to export.");
+    return;
+  }
 
-//   // Fallback: unknown type
-//   return {
-//     isBlob: false,
-//     blob: blobEntry
-//   };
-// }
+  // 2. Loop through each record
+  for (const record of soundBlobs) {
+    const clonedRecord = JSON.parse(JSON.stringify(record));
+
+    // 3. Convert any live binary Blobs inside the array to Base64 strings (text-based JSON)
+    if (Array.isArray(record.blob)) {
+      for (let i = 0; i < record.blob.length; i++) {
+        const originalItem = record.blob[i];
+        if (originalItem.blob instanceof Blob) {
+          clonedRecord.blob[i].blob = await blobToBase64(originalItem.blob);
+        }
+      }
+    }
+
+    // 4. Convert record to a text-based JSON string
+    const jsonString = JSON.stringify(clonedRecord, null, 2);
+
+    // 5. Trigger download for each record as a separate JSON file
+    const fileBlob = new Blob([jsonString], { type: "application/json" });
+    const url = URL.createObjectURL(fileBlob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${record.soundID || 'sound_record'}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  console.log(`Successfully exported ${soundBlobs.length} soundBlob records as text-based JSON files!`);
+}
+
+// Helper to convert Base64 string back to browser Blob
+export function base64ToBlob(base64Data, contentType = 'audio/mp3') {
+  if (!base64Data || typeof base64Data !== 'string') return new Blob([], { type: contentType });
+  
+  const parts = base64Data.split(',');
+  const byteCharacters = atob(parts[1] || parts[0]);
+  const byteArrays = [];
+  const sliceSize = 512;
+
+  for (let offset = 0; offset < byteCharacters.length; offset += sliceSize) {
+    const slice = byteCharacters.slice(offset, offset + sliceSize);
+    const byteNumbers = new Array(slice.length);
+    for (let i = 0; i < slice.length; i++) {
+      byteNumbers[i] = slice.charCodeAt(i);
+    }
+    byteArrays.push(new Uint8Array(byteNumbers));
+  }
+
+  return new Blob(byteArrays, { type: contentType });
+}
+
+export async function importSoundBlobFromJSONFile(fileInputEvent) {
+  await Database.init();
+  const files = fileInputEvent.target.files;
+  if (!files || !files.length) return;
+
+  for (const file of files) {
+    const textContent = await file.text();
+    const record = JSON.parse(textContent);
+
+    // Reconstruct Base64 strings back into live browser Blob objects
+    if (Array.isArray(record.blob)) {
+      for (let i = 0; i < record.blob.length; i++) {
+        const item = record.blob[i];
+        if (typeof item.blob === 'string' && item.blob.startsWith('data:')) {
+          item.blob = base64ToBlob(item.blob);
+        } else {
+          item.blob = new Blob([], { type: 'audio/mp3' });
+        }
+      }
+    }
+
+    // Save using your available function
+    await Database.saveSoundBlob(record);
+    console.log(`Imported soundBlob record: ${record.soundID}`);
+  }
+
+  console.log("All selected soundBlob files imported successfully!");
+}
+
+/**
+ * Checks if the staged blobs map differs from the initial DB snapshot IDs.
+ * @param {Set<string>} initialBlobIds 
+ * @param {Map<string, Object>} stagedBlobs 
+ * @returns {boolean}
+ */
+export function hasBlobChanges(initialBlobIds, stagedBlobs) {
+  const currentBlobIds = Array.from(stagedBlobs.keys());
+  
+  if (currentBlobIds.length !== initialBlobIds.size) {
+    return true;
+  }
+  
+  for (const id of currentBlobIds) {
+    if (!initialBlobIds.has(id)) {
+      return true;
+    }
+  }
+  
+  return false;
+}
+
+/**
+ * Commits the in-memory staged sound blobs to IndexedDB with a top-level updatedAt timestamp.
+ * @param {string} phraseID 
+ * @param {string} phrase 
+ * @param {Map<string, Object>} stagedBlobs 
+ * @returns {Promise<Object>} The saved record
+ */
+export async function commitStagedSoundBlobs(phraseID, phrase, stagedBlobs) {
+  await Database.init();
+
+  const records = await Database.getSoundsByPhrase(phraseID);
+  let record = records && records.length > 0 ? records[0] : null;
+
+  if (!record) {
+    record = {
+      soundID: `${phrase.slice(0, Math.min(phrase.length, 10))}_${getUUID(20)}`,
+      phraseID,
+      phrase,
+      blob: []
+    };
+  }
+
+  // Top-level update timestamp for backup tracking
+  record.updatedAt = Date.now();
+
+  // Rebuild blob list from staged map
+  record.blob = Array.from(stagedBlobs.values());
+
+  await Database.saveSoundBlob(record);
+  return record;
+}
+
+export function saveSoundBlobToDB(records) {
+  const recordIDs = [];
+  console.log(records);
+  records.forEach(record=> {
+    Database.saveSoundBlob(record);
+    recordIDs.push(record.soundID)
+  });    
+
+  return recordIDs;
+}

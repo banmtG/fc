@@ -60,6 +60,15 @@ class SmartTable extends HTMLElement {
 
   get data() { return this._data; }
 
+  scrollToRow(id, scrollOptions = { block: "nearest", behavior: "smooth" }) {
+    const row = this._rowMap.get(String(id));
+    if (row) {
+      row.scrollIntoView(scrollOptions);
+      return true;
+    }
+    return false;
+  }
+
   setSortState(sortState) { 
     this._sortState = sortState; 
    // _renderHeader(this); // re-render header with arrows 
@@ -289,19 +298,29 @@ async _onKeyDown(e) {
   if (!rows.length) return;
 
   if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-    e.preventDefault();
-    let idx = this._highlightId
-      ? rows.findIndex(r => r.dataset.id === this._highlightId)
-      : -1;
+      e.preventDefault();
+      const direction = e.key === "ArrowUp" ? "prev" : "next";
+      const currentIdx = this._highlightId
+        ? rows.findIndex(r => r.dataset.id === this._highlightId)
+        : -1;
 
-    if (e.key === "ArrowUp") {
-      idx = idx > 0 ? idx - 1 : rows.length - 1;
-    } else {
-      idx = idx < rows.length - 1 ? idx + 1 : 0;
+      const nextIdx = direction === "prev" ? currentIdx - 1 : currentIdx + 1;
+
+      // At top/bottom edge of current page (or nothing highlighted): let parent handle cross-page clamping
+      if (currentIdx === -1 || nextIdx < 0 || nextIdx >= rows.length) {
+        this.dispatchEvent(new CustomEvent("navigate-boundary", {
+          detail: { direction, shiftKey: e.shiftKey },
+          bubbles: false,
+          composed: true
+        }));
+        return;
+      }
+
+      const nextId = rows[nextIdx].dataset.id;
+      this.setHighlight(nextId);
+      this.scrollToRow?.(nextId, { block: "nearest" });
+      return;
     }
-    this.setHighlight(rows[idx].dataset.id);
-    return;
-  }
 
   if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();

@@ -7,10 +7,15 @@ import './fc-phrase-input.js';
 import { getPhraseFromPhraseID, enrichRelatedPhrases, createChips } from './../../js/data_services/related_phrases.js';
 import  { correctPos, getAllUniquePOS, extractFromDefiObjects } from '../../js/utils/dictionary.js';
 import '../smart/smart-ipa-input.js';
-import './../smart/advanced-combobox/advanced-combobox.js';
-import './../smart/typeahead-input.js';
+import './tag-module.js';
+import './reminder-module.js';
+
+
+
 import { getBlobImageUrl } from './../../js/data_services/imgUrls.js';
 import { checkDefiExist } from './../../js/data_services/phrases.js';
+import '../smart/advanced-combobox/advanced-combobox.js';
+import {getAllPhrasesFromUserID} from '../../js/data_services/workspaceBranching.js';
 
 
 class APhraseMobileEditor extends HTMLElement {
@@ -52,16 +57,17 @@ class APhraseMobileEditor extends HTMLElement {
             <sl-input class="gridInfo-item" size="small" id="translateEditInput" placeholder="Add your own translation"></sl-input>
 
             <span class="gridInfo-title gridInfo-item">Note</span>
-            <sl-input class="gridInfo-item" size="small" id="noteEditInput" placeholder="Add your own note"></sl-input>           
+            <sl-input class="gridInfo-item" size="small" id="noteInput" placeholder="Add your own note"></sl-input>           
 
             <span class="gridInfo-title gridInfo-item">Related</span>
             <div id="relatedPhrases"><span class="placeHolder">Connect other phrases</span></div>
 
             <span class="gridInfo-title gridInfo-item">Reminder</span>
-            <typeahead-input size="small" id="reminderText" placeholder="E.g. Heroes SS3 Eps1!" min-chars="3" limit="8" size="small"></typeahead-input> 
+            <fc-reminder-module sync-channel="screen-draft" size="small" id="reminderText" placeholder="Reminder text. E.g. Heroes SS3 Eps1!" min-chars="0" ></fc-reminder-module>             
 
             <span class="gridInfo-title gridInfo-item">Tags</span>
-            <advanced-combobox size="small" id="tagSelection" max-height="200px" allow-delete confirm-delete></advanced-combobox>  
+            <fc-tag-module sync-channel="screen-tags" size="small" id="tagSelection" max-height="200px" allow-delete confirm-delete></fc-tag-module> 
+
         </div>
         <div id="imageInput">
           <div id="imageContainer">
@@ -95,9 +101,16 @@ class APhraseMobileEditor extends HTMLElement {
     this._fcSoundPicker = sR.querySelector("fc-sound-picker");
     this._definitionEditBtn = sR.getElementById("definitionEditBtn");   
 
+    this.tagSelection = sR.getElementById('tagSelection');
+    this.reminderText = sR.getElementById('reminderText');
+
+
+    this._relatedPhrases = sR.getElementById("relatedPhrases");
+
     this._definition= sR.getElementById("definition");   
-    this._translateEditInput = sR.getElementById("translateEditInput");
-    
+    this._translateInput = sR.getElementById("translateEditInput");
+    this._noteInput = sR.getElementById("noteInput");
+   
     this._imageContainer = sR.getElementById("imageContainer");     
     this._imageInputBtn = sR.getElementById("imageInputBtn");     
     this._initAssignBtnFunction();
@@ -113,14 +126,13 @@ class APhraseMobileEditor extends HTMLElement {
 
   // 🔌 Pass in data dynamically using a setter
   set setData(entry) {
-    //console.log(value);
+    console.log(entry);
     this.entry = entry; 
     // this._initRender(this.entry).catch(err => console.error(err));
     this._initRender(this.entry);
   }
 
   async _initRender(entry) {
-    // console.log(entry);
     this._setPhraseTitle(entry);
     // const allRawPos = correctPos(getAllUniquePOS(entry));   
     // this._posBadgeGroup.innerHTML = "";
@@ -128,12 +140,17 @@ class APhraseMobileEditor extends HTMLElement {
     // this._ipa.innerText = entry.user_ipa? `/${entry.user_ipa}/`: "";    
     this._definition.innerHTML = this._createDefiDivHtml(entry);
     this._defiEditDialog.loadInitData(this.entry);    
-    this._translateEditInput .value = entry.user_translate? entry.user_translate : "";
-    this._noteEditInput.value = entry.user_note? entry.user_note : "";
+    this._translateInput.value = entry.user_translate? entry.user_translate : "";
+    this._noteInput.value = entry.user_note? entry.user_note : "";
 
     this._setDefinitionEditBtnStatus(this.entry);
     this._setIPAEditBtnStatus(this.entry);
     this._setSoundEditBtnStatus(this.entry);
+    
+    this.reminderText.setValue(this.entry.reminder_text);
+    
+    this.tagSelection.loadTagsForMultiplePhrases([this.entry]);
+
     // set related Chips
     await this._setRelatedChips();
     // photo
@@ -147,7 +164,7 @@ class APhraseMobileEditor extends HTMLElement {
   }
 
   _setSoundEditBtnStatus(entry) {
-    console.log(entry);
+    // console.log(entry);
     if (entry.sound.data?.length>0) {this._soundEditBtn.innerHTML = `🔊`; } else {
     this._soundEditBtn.innerHTML = `🔊<sl-icon style="font-size:20px;" name="patch-exclamation-fill" slot="suffix"></sl-icon>`;}
   }
@@ -159,7 +176,9 @@ class APhraseMobileEditor extends HTMLElement {
 
   async _setRelatedChips() {
     // related phrases
-    const newChipsDiv = await createChips(this.entry.related_phrases); 
+    const allPhrases = await getAllPhrasesFromUserID();
+    const newChipsDiv = await createChips(this.entry.related_phrases ,allPhrases ); 
+    // console.log(newChipsDiv);
      if (newChipsDiv.firstChild===null)  { this._relatedPhrases.innerHTML= `<span class="placeHolder">Connect other phrases</span>`; }
     else { 
       this._relatedPhrases.innerHTML="";
@@ -201,19 +220,16 @@ class APhraseMobileEditor extends HTMLElement {
   }
 
   _initAssignBtnFunction() {
-    const { signal } = this._abort;
-    const sR = this.shadowRoot;
-    // this._phrase = sR.getElementById("phraseEditBtn");    
-    
+    const { signal } = this._abort;    
     this._soundEditBtn.addEventListener('click', (e) => this._soundSelection(), { signal });
-
 
     this._ratingMenu.addEventListener('sl-select', event => {
       this._ratingBtn.innerHTML = event.detail.item.innerHTML;
       this.entry.rating = event.detail.item.value;
+      // console.log(this.entry.rating);
     }, {signal});
-    this._noteEditInput = sR.getElementById("noteEditInput");
-    this._relatedPhrases = sR.getElementById("relatedPhrases");
+
+    
     this._relatedPhrases.addEventListener('click', (e) => this._handleRelatedPhraseEdit(), { signal });
 
     this._imageInputBtn.addEventListener('click', (e) => this._imageSelection(), { signal });
@@ -223,15 +239,15 @@ class APhraseMobileEditor extends HTMLElement {
     this._defiEditDialog = this.shadowRoot.querySelector('defi-edit');
     this._relatedPhraseDialog = this.shadowRoot.querySelector('connecting-phrase');
 
-    this._handlePhraseEdit = this._handlePhraseEdit.bind(this);
-    this._phrase.addEventListener('click',this._handlePhraseEdit, { signal });
+    // this._handlePhraseEdit = this._handlePhraseEdit.bind(this);
+    this._phrase.addEventListener('click', (e) => this._handlePhraseEdit(e), { signal });
 
-    this._handleIPAEdit = this._handleIPAEdit.bind(this);
-    this._ipaEditBtn.addEventListener('click',this._handleIPAEdit, { signal });
+    // this._handleIPAEdit = this._handleIPAEdit.bind(this);
+    this._ipaEditBtn.addEventListener('click',(e) => this._handleIPAEdit(e), { signal });
 
-    this._handleDefinitionEdit = this._handleDefinitionEdit.bind(this);
+    // this._handleDefinitionEdit = this._handleDefinitionEdit.bind(this);
 
-    this._definitionEditBtn.addEventListener('click',this._handleDefinitionEdit ,{ signal });
+    this._definitionEditBtn.addEventListener('click',(e) => this._handleDefinitionEdit(e) ,{ signal });
 
     this._fcImagePicker = this.shadowRoot.querySelector('fc-image-picker');
 
@@ -242,8 +258,9 @@ class APhraseMobileEditor extends HTMLElement {
       // this._ipa.innerText = this.entry.user_ipa? `/${this.entry.user_ipa}/`: "";   
     }, { signal });
 
-    // this._handleTranslateEdit = this._handleTranslateEdit.bind(this);
-    // this._translateEditBtn.addEventListener('click',this._handleTranslateEdit);
+    this._translateInput.addEventListener('blur',(e) => this._handleTranslateBlur(e), { signal });
+
+    this._noteInput.addEventListener('blur',(e) => this._handleNoteBlur(e), { signal });
 
     // this._handleNoteEdit = this._handleNoteEdit.bind(this);
     // this._noteEditBtn.addEventListener('click',this._handleNoteEdit);
@@ -252,14 +269,15 @@ class APhraseMobileEditor extends HTMLElement {
       this.entry.sound.data = e.detail.value;
       console.log(this.entry.sound.data);
       this._setSoundEditBtnStatus(this.entry);
-    });
+    }, { signal });
 
     this._phraseIPAialog.addEventListener("smart-ipa-input-confirmed", (e) => {
       this.entry.user_ipa = e.detail.value;
       this._setIPAEditBtnStatus(this.entry);
-    });
+    }, { signal });
 
     this._relatedPhraseDialog.addEventListener("related-phrases-updated", async (e) => {
+        console.log(e);
         this.entry.related_phrases = e.detail;
         await this._setRelatedChips();
     }, { signal });
@@ -268,12 +286,54 @@ class APhraseMobileEditor extends HTMLElement {
       this.entry.user_defi = e.detail.user_defi;
       this._setDefinitionEditBtnStatus(this.entry);
       this._definition.innerHTML = this._createDefiDivHtml(this.entry);
+      this._emitCheckChange();
     }, { signal });
 
     this._fcPhraseInput.addEventListener("fc-phrase-input-confirmed", (e) => {
       this.entry.phrase = e.detail.value;
       this._setPhraseTitle(this.entry);
+      this._emitCheckChange();
     }, { signal });
+
+    this.reminderText.addEventListener('reminder-activity-changed', (e) => this._handleReminderChange(e), { signal });
+
+    this.tagSelection.addEventListener('refreshTags', (e) => this._handleRefreshTags(e), { signal });
+
+    // this._ratingBtn.addEventListener('sl-select', (e) => this._handleRating(e), { signal });
+  }
+
+  // _handleRefreshTags(e) {
+  //   console.log(e);
+  //   this.tagSelection.refresh('refresh',this.entry);
+  // }
+
+  _handleTranslateBlur(e) {
+    this.entry.user_translate = this._translateInput.value;    
+    this._emitCheckChange();
+  }
+
+  _handleNoteBlur(e) {
+    this.entry.user_note = this._noteInput.value;    
+    this._emitCheckChange();
+  }
+
+  _emitCheckChange() {
+    this.dispatchEvent(new CustomEvent('check-change', {
+      detail: this.entry ,
+      bubbles: true,
+      composed: true
+    }));    
+  }
+
+  // _handleRating(e) {
+  //   const selectedItem = e.detail.item;
+  //   console.log(selectedItem.value);
+  // }
+
+
+  async _handleReminderChange(e) {
+    this.entry.reminder_text = this.reminderText.value;    
+    await this.reminderText._saveReminderToDB();
   }
 
   _soundSelection(e) {
@@ -317,7 +377,7 @@ class APhraseMobileEditor extends HTMLElement {
 
   _createDefiDivHtml(entry) {   
     // console.log(entry);
-
+    if (!entry || !entry.defi) return;
     let defArray = entry.defi? entry.defi : [];
     if (entry.user_defi?.selectDefault===true) {
       defArray = Array.isArray(entry.user_defi.default_defi)? extractFromDefiObjects(entry.user_defi.default_defi, entry.defi) : [];

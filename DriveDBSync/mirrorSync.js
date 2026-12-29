@@ -97,7 +97,7 @@ export async function pushSyncTable(uuid, tableName, prefix, accessToken, dialog
       updatedAt: r.updatedAt,
       phrase: r.phrase
     }
-  }));e
+  }));
 
  
   const results = await uploadFilesBatch(files, accessToken, Math.floor(Math.random() * (6)) + 15, ({ completed, total }) => {

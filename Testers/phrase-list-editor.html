@@ -2,36 +2,58 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>GridData JSTable Demo</title>
-  <!-- <link href="./../components/lib/jstable/jstable.css" rel="stylesheet">
-  <script type="text/javascript" src="./../components/lib/jstable/jstable.min.js"></script> -->
- <script type="module" src="./../components/smart/datagrid.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">  
+  <title>Extended SmartTable Demo</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.20.1/cdn/themes/light.css" />
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.20.1/cdn/shoelace.js"></script>
 
+  <link href="./../css/base.css" rel="stylesheet">
+  <link href="./../css/index.css" rel="stylesheet">
+  <link href="./../css/shoelace_customized.css" rel="stylesheet">  <!-- for customized shoelace default value-->      
+
+  <style>
+
+    html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+      }
+
+      body {
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      fc-phrase-list-editor {
+        display: block;
+        height: 100%;
+      }
+    
+  </style>
 </head>
 <body>
-  <grid-data id="grid"></grid-data>
+  <fc-phrase-list-editor id="list-editor"></fc-phrase-list-editor>
+ 
+  <script type="module">
 
-  <script>
-  Promise.all([
-    customElements.whenDefined("grid-data"),
-    new Promise(resolve => {
-      const check = () => window.JSTable ? resolve() : setTimeout(check, 50);
-      check();
+    import "./../components/fc/fc-phrase-list-editor.js";
+
+    
+
+    document.addEventListener('edit-requested', (e) => {
+      console.log("edit-requested", e.detail.id);
+      const editItem = tableData.find(item => item.phraseID === e.detail.id);
+      console.log(editItem);
+      editor.setData = editItem;
     })
-  ]).then(() => {
-    const grid = document.getElementById("grid");
-    grid.data = [
-      { id: 1, phrase: "fast", status: "complete", ukipa: "fɑːst" },
-      { id: 2, phrase: "run", status: "missing", ukipa: "rʌn" },
-      { id: 3, phrase: "speedy", status: "mismatch", ukipa: "ˈspiːdi" },
-      { id: 4, phrase: "draft phrase", status: "old" }
-    ];
-  });
 
 
-   
+    document.addEventListener('highlight-changed', (e) => {
+      console.log("highlight-changed", e.detail.id);
+      
+    })
 
-   
   </script>
 </body>
 </html>

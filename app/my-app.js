@@ -3,6 +3,8 @@
 import { AuthManager } from './../features/auth/manager/auth-manager.js';
 import { CONFIG } from './../config/config.js';
 
+
+
 // Import UI components
 import "./../features/auth/components/login-form.js";
 import './../features/auth/components/user-profile-menu.js';
@@ -15,6 +17,8 @@ import './../core/app-controller.js';
 // import my-app related helpers
 import { registerAuthUIEvents } from './ui-events/auth-ui-events.js';
 import { hydrateUserProfileMenu } from './../features/auth/ui-helper/user-profile-menu-ui-helper.js';
+import '../core/local-storage.js';
+import LocalStorage from '../core/local-storage.js';
 
 class MyApp extends HTMLElement {
   constructor() {
@@ -26,6 +30,7 @@ class MyApp extends HTMLElement {
     this.render();
     this.registerUIEvents();  
     this.setupEventHandlers();
+    LocalStorage.set('activeLang','vi');
   }
 
   registerUIEvents() {
@@ -135,6 +140,7 @@ class MyApp extends HTMLElement {
   // 2. Setup event handlers (replaces inline JS in HTML)
   // -------------------------------------------------------
   setupEventHandlers() {
+    
     this.loginForm = this.shadowRoot.querySelector("login-form");
     const userInfo = this.shadowRoot.querySelector("#user-info");
     const output = this.shadowRoot.querySelector("#output");

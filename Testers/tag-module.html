@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test — FCTagModule (&lt;fc-tag-module&gt;)</title>
+
+  <!-- Shoelace CSS & JS (loaded globally as required by tag-module.js) -->
+  <!-- Shoelace core -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.20.1/cdn/themes/light.css" />
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.20.1/cdn/shoelace.js"></script>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      max-width: 820px;
+      margin: 40px auto;
+      padding: 0 20px 60px;
+      color: #1f2937;
+      background: #f9fafb;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      color: #6b7280;
+      font-size: 0.9rem;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    button {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid #d1d5db;
+      background: #ffffff;
+      color: #111827;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #f3f4f6;
+    }
+
+    button.primary {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      background: #1d4ed8;
+    }
+
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .log-header h2 {
+      font-size: 1rem;
+      margin: 0;
+    }
+
+    pre#eventLog {
+      background: #111827;
+      color: #e5e7eb;
+      padding: 14px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      max-height: 340px;
+      overflow: auto;
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: #6b7280;
+      margin-top: 10px;
+    }
+
+    code {
+      background: #f3f4f6;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.85em;
+    }
+  </style>
+</head>
+<body>
+  <h1>&lt;fc-tag-module&gt; Test Harness</h1>
+  <p class="subtitle">
+    Tests mock data, <code>select: true</code> records, multi-phrase partial overlaps (<code>.at-least-one-row</code>),
+    tag creation/deletion, and IndexedDB persistence.
+  </p>
+
+    <sl-button id="fetchPhrases">Fetch new phrases</sl-button>
+    <fc-tag-module id="tagMod"
+      size="large"
+      max-height="200px"
+      allow-delete
+      confirm-delete
+    ></fc-tag-module>
+
+  <p class="subtitle">
+    Tests mock data, <code>select: true</code> records, multi-phrase partial overlaps (<code>.at-least-one-row</code>),
+    tag creation/deletion, and IndexedDB persistence.
+  </p>
+    <p class="subtitle">
+    Tests mock data, <code>select: true</code> records, multi-phrase partial overlaps (<code>.at-least-one-row</code>),
+    tag creation/deletion, and IndexedDB persistence.
+  </p>
+    <p class="subtitle">
+    Tests mock data, <code>select: true</code> records, multi-phrase partial overlaps (<code>.at-least-one-row</code>),
+    tag creation/deletion, and IndexedDB persistence.
+  </p>
+    <p class="subtitle">
+    Tests mock data, <code>select: true</code> records, multi-phrase partial overlaps (<code>.at-least-one-row</code>),
+    tag creation/deletion, and IndexedDB persistence.
+  </p>
+    <p class="subtitle">
+    Tests mock data, <code>select: true</code> records, multi-phrase partial overlaps (<code>.at-least-one-row</code>),
+    tag creation/deletion, and IndexedDB persistence.
+  </p>
+  
+  <fc-tag-module id="tagMod2"
+      size="large"
+      max-height="200px"
+      allow-delete
+      confirm-delete
+    ></fc-tag-module>
+
+
+    <sl-button id="refreshBtn">🔄</sl-button>
+
+
+  <script type="module">
+    // Adjust path if test-tag-module.html is placed in a different folder than tag-module.js
+    import '../components/fc/tag-module.js';
+
+    const phrases = [
+    {
+        "phraseID": "phrase-01KG7C2X21SX58V9HE7J9KPG9D",
+        "userID": "user-ecb0b126-de76-11f0-9b1e-e43d1a3de858",
+        "phrase": "Impose",
+        "returning_phrase": "impose",
+        "ukipa": "ɪmˈpəʊz",
+        "usipa": "ɪmˈpoʊz",
+        "defi": [           
+            {
+                "pos": "verb",
+                "info": "",
+                "definition": "to introduce a new law, tax, rule, or punishment:",
+                "example": "impose a ban/restriction/penalty on sb/sth They are calling for the regulatory body to impose a ban on television ads aimed at the under-12s.\nto impose a fine/tariff/tax"
+            }
+        ],
+        "image": {
+            "data": [               
+                {
+                    "id": "Impose_cc3038",
+                    "t": "web",
+                    "source": "compact",
+                    "url": "https://tse4.mm.bing.net/th/id/OIP.G8Hg5ZSMYIPrwjg-wiI8OwHaDy?w=400&c=7&r=0&o=5&pid=1.7"
+                }
+            ]
+        },
+        "sound": {
+            "data": [              
+                {
+                    "id": "Impose_1e7c90",
+                    "t": "web",
+                    "url": "https://dictionary.cambridge.org/media/english/uk_pron/u/uki/ukimp/ukimplo017.mp3"
+                }
+            ]
+        },
+        "lang": {
+            "es": "Imponer"
+        },
+        "user_ipa": "ɪmˈpəʊz",
+        "user_defi": {
+            "selectDefault": true,
+            "customized_defi": [],
+            "default_defi": [
+                0,
+                1
+            ]
+        },
+        "user_translate": "Imponer",
+        "user_note": "",
+        "related_phrases": [],
+        "reminder_text": null,
+        "tags": ["Bi","Giang"],
+        "createdAt": "2026-01-30T11:54:45.185Z",
+        "updatedAt": "2026-01-30T11:54:45.185Z",
+        "source": "n",
+        "status": "draft"
+    },
+    {
+        "phraseID": "phrase-01KG7C2X21NY89MHM2Y2G0CPF5",
+        "userID": "user-ecb0b126-de76-11f0-9b1e-e43d1a3de858",
+        "phrase": "imposition",
+        "returning_phrase": "",
+        "ukipa": "ˌɪm.pəˈzɪʃ.ən",
+        "usipa": "ˌɪm.pəˈzɪʃ.ən",
+        "defi": [
+                 {
+                "pos": "noun",
+                "info": "",
+                "definition": "the introduction of a new law , tax, rule, or punishment:",
+                "example": "the imposition of laws/legislation/rules"
+            }
+        ],
+        "image": {
+            "data": [
+               {
+                    "id": "impositi_fc820f",
+                    "t": "web",
+                    "source": "compact",
+                    "url": "https://tse2.mm.bing.net/th/id/OIP.nHE0-mrLvq0ughWjx-59HAAAAA?w=400&c=7&r=0&o=5&pid=1.7"
+                }
+            ]
+        },
+        "sound": {
+            "data": [               
+                {
+                    "id": "impositi_e84a97",
+                    "t": "web",
+                    "url": "https://dictionary.cambridge.org/media/english/uk_pron/u/uki/ukimp/ukimplo019.mp3"
+                }
+            ]
+        },
+        "lang": {
+            "es": "imposición"
+        },
+        "user_ipa": "ˌɪm.pəˈzɪʃ.ən",
+        "user_defi": {
+            "selectDefault": true,
+            "customized_defi": [],
+            "default_defi": [
+                0,
+                1
+            ]
+        },
+        "user_translate": "imposición",
+        "user_note": "",
+        "related_phrases": [],
+        "reminder_text": null,
+        "tags": ["AD","Bi","Jensen"],
+        "createdAt": "2026-01-30T11:54:45.185Z",
+        "updatedAt": "2026-01-30T11:54:45.185Z",
+        "source": "d",
+        "status": "draft"
+    }];
+
+    const fetchPhrasesBtn = document.getElementById('fetchPhrases');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const tagMod = document.getElementById('tagMod');
+    const tagMod2 = document.getElementById('tagMod2');
+
+    fetchPhrasesBtn.addEventListener('click', () => {
+      console.log(`vao click`);
+      tagMod.interactWithDatabaseForNewPhrases();
+    });
+
+    refreshBtn.addEventListener('click', () => {
+      console.log(`vao refresh`);
+      tagMod2.loadTagsForMultiplePhrases(phrases);
+
+    });
+
+    tagMod.loadTagsForNewPhrases();
+
+
+    tagMod2.loadTagsForMultiplePhrases(phrases);
+
+  </script>
+</body>
+</html>

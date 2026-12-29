@@ -1,6 +1,6 @@
-import { CONFIG } from './../config/config';
-import { StateStore } from './../stores/states.js';
-import { LocalStorageManager } from './../stores/localStorage.js';
+import { CONFIG } from '../config/config.js';
+import { StateStore } from '../stores/states.js';
+import { LocalStorageManager } from '../stores/localStorage.js';
 
 /**
  * AuthManager

@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhraseRepository Test Harness</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen p-6 font-sans text-gray-800">
+    <div class="max-w-6xl mx-auto space-y-6">
+        
+        <!-- Header -->
+        <header class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-indigo-600">PhraseRepository Test Suite</h1>
+                <p class="text-sm text-gray-500 mt-1">Interactive dashboard supporting multi-user scoping and soundBlob backups.</p>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <div id="db-status" class="px-3 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">
+                    Initializing...
+                </div>
+            </div>
+        </header>
+
+        <!-- User Session Bar -->
+        <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3 w-full md:w-auto">
+                <label for="active-user-input" class="text-sm font-semibold text-indigo-900 whitespace-nowrap">Active User ID:</label>
+                <input type="text" id="active-user-input" value="user-ecb0b126-de76-11f0-9b1e-e43d1a3de858" class="px-3 py-1.5 border border-indigo-200 rounded-lg text-sm bg-white w-full md:w-80 focus:ring-2 focus:ring-indigo-500 outline-none">
+                <button id="btn-update-user" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition whitespace-nowrap">Switch User</button>
+            </div>
+            <div class="text-xs text-indigo-700">
+                Current Scope: <span id="scope-indicator" class="font-bold underline">user-ecb0b126-de76-11f0-9b1e-e43d1a3de858</span>
+            </div>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            <!-- Left Column: Actions & Inputs -->
+            <div class="space-y-6 md:col-span-1">
+                
+                <!-- Add Phrase Form -->
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                    <h2 class="text-lg font-semibold mb-3 text-gray-700">1. Add Phrase</h2>
+                    <form id="add-form" class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600">Phrase ID</label>
+                            <input type="text" id="add-id" placeholder="e.g., phrase-01" required class="w-full mt-1 px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600">Phrase Text</label>
+                            <input type="text" id="add-text" placeholder="e.g., Improvise" required class="w-full mt-1 px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600">User ID (Auto-filled from active session)</label>
+                            <input type="text" id="add-user" required class="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-gray-50 focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600">Status</label>
+                                <input type="text" id="add-status" value="draft" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600">Type</label>
+                                <input type="text" id="add-type" value="verb" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" id="add-favorite" class="rounded text-indigo-600 focus:ring-indigo-500">
+                            <label for="add-favorite" class="text-xs font-medium text-gray-600">Favorite (favorite: true)</label>
+                        </div>
+                        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg text-sm transition">Add Phrase</button>
+                    </form>
+                </div>
+
+                <!-- Queries & Filters -->
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 space-y-4">
+                    <h2 class="text-lg font-semibold text-gray-700">2. Read / Filters</h2>
+                    <div class="space-y-2">
+                        <button id="btn-get-all" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 px-3 rounded-lg text-sm transition text-left flex justify-between items-center">
+                            <span>Get All (Active User)</span>
+                            <span id="count-badge" class="bg-gray-200 text-gray-800 px-2 py-0.5 rounded-full text-xs">0</span>
+                        </button>
+                        
+                        <button id="btn-get-all-global" class="w-full bg-gray-50 hover:bg-gray-100 text-gray-600 font-medium py-1.5 px-3 rounded-lg text-xs transition text-left">
+                            🔍 Get All Phrases (Global / All Users)
+                        </button>
+
+                        <div class="flex gap-2 pt-2">
+                            <input type="text" id="filter-status" placeholder="Status (e.g. draft)" class="w-full px-3 py-1.5 border rounded-lg text-sm">
+                            <button id="btn-get-status" class="bg-gray-800 hover:bg-gray-900 text-white px-3 py-1.5 rounded-lg text-sm">Status</button>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <input type="text" id="filter-type" placeholder="Type (e.g. verb)" class="w-full px-3 py-1.5 border rounded-lg text-sm">
+                            <button id="btn-get-type" class="bg-gray-800 hover:bg-gray-900 text-white px-3 py-1.5 rounded-lg text-sm">Type</button>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <input type="text" id="search-text" placeholder="Search phrase..." class="w-full px-3 py-1.5 border rounded-lg text-sm">
+                            <button id="btn-search" class="bg-gray-800 hover:bg-gray-900 text-white px-3 py-1.5 rounded-lg text-sm">Search</button>
+                        </div>
+
+                        <button id="btn-favorites" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-2 px-3 rounded-lg text-sm transition">Get Favorites (Active User)</button>
+                        <button id="btn-recent-24h" class="w-full bg-cyan-600 hover:bg-cyan-700 text-white font-medium py-2 px-3 rounded-lg text-sm transition">Get Last 24 Hours (Active User)</button>
+                    </div>
+                </div>
+
+                <!-- Sync & Maintenance -->
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 space-y-3">
+                    <h2 class="text-lg font-semibold text-gray-700">3. Sync & Danger Zone</h2>
+                    <button id="btn-sync" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 px-3 rounded-lg text-sm transition">Test sync() Method</button>
+                    
+                    <div class="pt-2 border-t border-gray-100 space-y-2">
+                        <label class="block text-xs font-medium text-gray-600">Delete Phrase IDs (Comma-separated or JSON)</label>
+                        <input type="text" id="delete-ids-input" placeholder="phrase-01, phrase-02" class="w-full px-3 py-1.5 border rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none">
+                        <button id="btn-delete-many" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-medium py-2 px-3 rounded-lg text-sm transition">Delete Many IDs</button>
+                    </div>
+
+                    <!-- SoundBlob Export & Import Buttons -->
+                    <div class="pt-2 border-t border-gray-100 space-y-2">
+                        <label class="block text-xs font-medium text-gray-600">SoundBlobs Backup / Restore</label>
+                        <button id="btn-export-soundblobs" class="w-full bg-violet-600 hover:bg-violet-700 text-white font-medium py-2 px-3 rounded-lg text-sm transition">Export Sound Blobs (.json)</button>
+                        
+                        <label class="w-full bg-violet-50 hover:bg-violet-100 text-violet-700 font-medium py-2 px-3 rounded-lg text-sm transition text-center cursor-pointer block border border-violet-200">
+                            Import Sound Blobs (.json)
+                            <input type="file" id="import-soundblobs-input" multiple accept=".json" class="hidden">
+                        </label>
+                    </div>
+
+                    <button id="btn-clear" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium py-2 px-3 rounded-lg text-sm transition mt-2">Clear All Phrases</button>
+                </div>
+            </div>
+
+            <!-- Right Column: Console Log / Output with Interactive Checkbox List -->
+            <div class="md:col-span-2 space-y-6">
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex flex-col h-[750px]">
+                    <div class="flex justify-between items-center mb-3">
+                        <h2 class="text-lg font-semibold text-gray-700">Console Output & Interactive Selection</h2>
+                        <button id="btn-clear-log" class="text-xs text-gray-500 hover:text-gray-700 underline">Clear Log</button>
+                    </div>
+
+                    <!-- Bulk Actions Toolbar for Logged Results -->
+                    <div id="selection-toolbar" class="hidden bg-indigo-50 border border-indigo-200 p-2.5 rounded-lg mb-3 flex items-center justify-between">
+                        <div class="text-xs font-medium text-indigo-900">
+                            Selected: <span id="selected-count" class="font-bold">0</span> phrase(s)
+                        </div>
+                        <div class="flex gap-2">
+                            <button id="btn-select-all" class="text-xs bg-white border border-indigo-300 text-indigo-700 px-2.5 py-1 rounded hover:bg-indigo-100">Select All in View</button>
+                            <button id="btn-delete-selected" class="text-xs bg-rose-600 hover:bg-rose-700 text-white px-3 py-1 rounded font-medium">Delete Checked from DB</button>
+                        </div>
+                    </div>
+
+                    <div id="output-area" class="flex-1 bg-gray-900 text-emerald-400 font-mono text-xs p-4 rounded-lg overflow-y-auto space-y-3">
+                        <div>// Console output initialized. Checkboxed phrase lists will appear here upon query.</div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script type="module">
+        import { PhraseRepository } from "../core/phraseRepository.js";
+        import Database from "../core/database.js";
+        import { tableData } from "./phraseList.js";
+
+        const initialUserId = document.getElementById("active-user-input").value;
+        const repo = new PhraseRepository(initialUserId);
+
+        const output = document.getElementById("output-area");
+        const statusBadge = document.getElementById("db-status");
+        const countBadge = document.getElementById("count-badge");
+        const scopeIndicator = document.getElementById("scope-indicator");
+        const addUserInput = document.getElementById("add-user");
+        const selectionToolbar = document.getElementById("selection-toolbar");
+        const selectedCountSpan = document.getElementById("selected-count");
+
+        addUserInput.value = initialUserId;
+
+        function updateSelectionCount() {
+            const checkedBoxes = output.querySelectorAll(".phrase-checkbox:checked");
+            selectedCountSpan.textContent = checkedBoxes.length;
+            if (checkedBoxes.length > 0) {
+                selectionToolbar.classList.remove("hidden");
+                selectionToolbar.classList.add("flex");
+            } else {
+                selectionToolbar.classList.add("hidden");
+                selectionToolbar.classList.remove("flex");
+            }
+        }
+
+        function log(title, data) {
+            const time = new Date().toLocaleTimeString();
+            const div = document.createElement("div");
+            div.className = "border-b border-gray-800 pb-3 pt-1";
+
+            if (Array.isArray(data) && data.length > 0 && data[0].phraseID) {
+                let itemsHtml = data.map(p => `
+                    <label class="flex items-start gap-2 py-1 px-2 hover:bg-gray-800 rounded cursor-pointer text-gray-300">
+                        <input type="checkbox" class="phrase-checkbox mt-0.5 rounded text-indigo-600" value="${p.phraseID}">
+                        <div class="flex-1">
+                            <span class="text-cyan-300 font-bold">${p.phrase}</span> 
+                            <span class="text-gray-500 text-[10px]">(${p.phraseID})</span>
+                            <div class="text-[11px] text-gray-400">Status: ${p.status || 'N/A'} | Type: ${p.type || 'N/A'} | User: ${p.userID}</div>
+                        </div>
+                    </label>
+                `).join('');
+
+                div.innerHTML = `<span class="text-gray-500">[${time}]</span> <span class="text-cyan-400 font-bold">${title} (${data.length} items)</span><br>` +
+                                `<div class="mt-2 space-y-1 bg-gray-950 p-2 rounded border border-gray-800 max-h-64 overflow-y-auto">${itemsHtml}</div>`;
+                
+                output.appendChild(div);
+
+                div.querySelectorAll(".phrase-checkbox").forEach(cb => {
+                    cb.addEventListener("change", updateSelectionCount);
+                });
+            } else {
+                div.innerHTML = `<span class="text-gray-500">[${time}]</span> <span class="text-cyan-400 font-bold">${title}</span><br>` +
+                                `<pre class="mt-1 whitespace-pre-wrap text-gray-300">${JSON.stringify(data, null, 2)}</pre>`;
+                output.appendChild(div);
+            }
+
+            output.scrollTop = output.scrollHeight;
+            updateSelectionCount();
+        }
+
+        async function updateCount() {
+            try {
+                const count = await repo.count();
+                countBadge.textContent = count;
+            } catch (e) {
+                countBadge.textContent = "?";
+            }
+        }
+
+        async function seedDatabaseOnStartup(userID = "user-ecb0b126-de76-11f0-9b1e-e43d1a3de858") {
+            const repoInstance = new PhraseRepository(userID);
+            try {
+                await repoInstance.init();
+                const existingCount = await repoInstance.count();
+                if (existingCount === 0 && tableData && tableData.length > 0) {
+                    for (const phrase of tableData) {
+                        if (!phrase.userID) phrase.userID = userID;
+                        await repoInstance.addPhrase(phrase);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (err) {
+                console.error("Failed to seed database:", err);
+                return false;
+            }
+        }
+
+        async function initApp() {
+            try {
+                await repo.init();
+                const wasSeeded = await seedDatabaseOnStartup(repo.userID);
+                if (wasSeeded) {
+                    log("Seeder", "Automatically populated IndexedDB from phraseList.js");
+                }
+                statusBadge.textContent = "Connected / Initialized";
+                statusBadge.className = "px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800";
+                log("System", `PhraseRepository initialized for user: ${repo.userID}`);
+                await updateCount();
+            } catch (err) {
+                statusBadge.textContent = "Initialization Failed";
+                statusBadge.className = "px-3 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800";
+                log("Error", err.message || err);
+            }
+        }
+
+        initApp();
+
+        // Switch User Handler
+        document.getElementById("btn-update-user").addEventListener("click", () => {
+            const newUserId = document.getElementById("active-user-input").value.trim();
+            if (!newUserId) return alert("Please enter a valid User ID");
+            repo.setUserID(newUserId);
+            scopeIndicator.textContent = newUserId;
+            addUserInput.value = newUserId;
+            log("Session", `Switched active user scope to: ${newUserId}`);
+            updateCount();
+        });
+
+        // Select All Checkboxes in View
+        document.getElementById("btn-select-all").addEventListener("click", () => {
+            const checkboxes = output.querySelectorAll(".phrase-checkbox");
+            const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+            checkboxes.forEach(cb => cb.checked = !allChecked);
+            updateSelectionCount();
+        });
+
+        // Delete Checked Checkboxes from DB
+        document.getElementById("btn-delete-selected").addEventListener("click", async () => {
+            const checkedBoxes = output.querySelectorAll(".phrase-checkbox:checked");
+            const phraseIDs = Array.from(checkedBoxes).map(cb => cb.value);
+
+            if (phraseIDs.length === 0) return alert("No phrases selected.");
+            if (!confirm(`Are you sure you want to delete ${phraseIDs.length} selected phrase(s) from IndexedDB?`)) return;
+
+            try {
+                const result = await repo.deleteMany(phraseIDs);
+                log(`deleteMany() [Checked Items]`, { deletedIDs: phraseIDs, result });
+                await updateCount();
+                const refreshed = await repo.getAllPhrases();
+                log(`Refreshed Phrase List`, refreshed);
+            } catch (err) {
+                log("Error deleting selected phrases", err.message || err);
+            }
+        });
+
+        // ==========================
+        // SOUNDBLOB EXPORT & IMPORT
+        // ==========================
+
+        async function blobToBase64(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        function base64ToBlob(base64Data, contentType = 'audio/mp3') {
+            if (!base64Data || typeof base64Data !== 'string') return new Blob([], { type: contentType });
+            const parts = base64Data.split(',');
+            const byteCharacters = atob(parts[1] || parts[0]);
+            const byteArrays = [];
+            const sliceSize = 512;
+            for (let offset = 0; offset < byteCharacters.length; offset += sliceSize) {
+                const slice = byteCharacters.slice(offset, offset + sliceSize);
+                const byteNumbers = new Array(slice.length);
+                for (let i = 0; i < slice.length; i++) {
+                    byteNumbers[i] = slice.charCodeAt(i);
+                }
+                byteArrays.push(new Uint8Array(byteNumbers));
+            }
+            return new Blob(byteArrays, { type: contentType });
+        }
+
+        // Export soundBlobs button handler
+        document.getElementById("btn-export-soundblobs").addEventListener("click", async () => {
+            try {
+                await Database.init();
+                const soundBlobs = await new Promise((resolve, reject) => {
+                    const tx = Database.db.transaction("soundBlobs", "readonly");
+                    const store = tx.objectStore("soundBlobs");
+                    const req = store.getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = (e) => reject(e.target.error);
+                });
+
+                if (!soundBlobs.length) {
+                    return alert("No soundBlobs found in IndexedDB to export.");
+                }
+
+                for (const record of soundBlobs) {
+                    const clonedRecord = JSON.parse(JSON.stringify(record));
+                    if (Array.isArray(record.blob)) {
+                        for (let i = 0; i < record.blob.length; i++) {
+                            const originalItem = record.blob[i];
+                            if (originalItem.blob instanceof Blob) {
+                                clonedRecord.blob[i].blob = await blobToBase64(originalItem.blob);
+                            }
+                        }
+                    }
+
+                    const jsonString = JSON.stringify(clonedRecord, null, 2);
+                    const fileBlob = new Blob([jsonString], { type: "application/json" });
+                    const url = URL.createObjectURL(fileBlob);
+                    const anchor = document.createElement("a");
+                    anchor.href = url;
+                    anchor.download = `${record.soundID || 'sound_record'}.json`;
+                    document.body.appendChild(anchor);
+                    anchor.click();
+                    anchor.remove();
+                    URL.revokeObjectURL(url);
+                }
+
+                log("Export Sound Blobs", `Successfully exported ${soundBlobs.length} soundBlob record(s) as JSON files!`);
+            } catch (err) {
+                log("Error Exporting Sound Blobs", err.message || err);
+            }
+        });
+
+        // Import soundBlobs file input handler
+        document.getElementById("import-soundblobs-input").addEventListener("change", async (e) => {
+            const files = e.target.files;
+            if (!files || !files.length) return;
+
+            try {
+                await Database.init();
+                let importedCount = 0;
+
+                for (const file of files) {
+                    const textContent = await file.text();
+                    const record = JSON.parse(textContent);
+
+                    if (Array.isArray(record.blob)) {
+                        for (let i = 0; i < record.blob.length; i++) {
+                            const item = record.blob[i];
+                            if (typeof item.blob === 'string' && item.blob.startsWith('data:')) {
+                                item.blob = base64ToBlob(item.blob);
+                            } else {
+                                item.blob = new Blob([], { type: 'audio/mp3' });
+                            }
+                        }
+                    }
+
+                    await Database.saveSoundBlob(record);
+                    importedCount++;
+                }
+
+                log("Import Sound Blobs", `Successfully imported ${importedCount} soundBlob record(s) into IndexedDB!`);
+                e.target.value = ""; // Reset file input
+            } catch (err) {
+                log("Error Importing Sound Blobs", err.message || err);
+            }
+        });
+
+        // Add Phrase
+        document.getElementById("add-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const phraseID = document.getElementById("add-id").value;
+            const phraseText = document.getElementById("add-text").value;
+            const userID = addUserInput.value;
+            const status = document.getElementById("add-status").value || "active";
+            const type = document.getElementById("add-type").value || "general";
+            const favorite = document.getElementById("add-favorite").checked;
+
+            try {
+                const res = await repo.addPhrase({ phraseID, phrase: phraseText, returning_phrase: phraseText.toLowerCase(), userID, status, type, favorite });
+                log(`addPhrase (${phraseID})`, res);
+                await updateCount();
+                document.getElementById("add-id").value = "phrase-" + Math.random().toString(36).substring(2, 9);
+                document.getElementById("add-text").value = "";
+            } catch (err) {
+                log("Error adding phrase", err);
+            }
+        });
+
+        // Read / Filters
+        document.getElementById("btn-get-all").addEventListener("click", async () => {
+            try {
+                const phrases = await repo.getAllPhrases();
+                log(`getAllPhrases() [User: ${repo.userID}]`, phrases);
+                await updateCount();
+            } catch (err) { log("Error", err); }
+        });
+
+        document.getElementById("btn-get-all-global").addEventListener("click", async () => {
+            try {
+                const phrases = await repo.getAllPhrases(null);
+                log("getAllPhrases(null) [Global / All Users]", phrases);
+            } catch (err) { log("Error", err); }
+        });
+
+        document.getElementById("btn-get-status").addEventListener("click", async () => {
+            const status = document.getElementById("filter-status").value;
+            if (!status) return alert("Enter Status");
+            try {
+                const phrases = await repo.getPhrasesByStatus(status);
+                log(`getPhrasesByStatus(${status})`, phrases);
+            } catch (err) { log("Error", err); }
+        });
+
+        document.getElementById("btn-get-type").addEventListener("click", async () => {
+            const type = document.getElementById("filter-type").value;
+            if (!type) return alert("Enter Type");
+            try {
+                const phrases = await repo.getPhrasesByType(type);
+                log(`getPhrasesByType(${type})`, phrases);
+            } catch (err) { log("Error", err); }
+        });
+
+        document.getElementById("btn-search").addEventListener("click", async () => {
+            const text = document.getElementById("search-text").value;
+            if (!text) return alert("Enter search text");
+            try {
+                const phrases = await repo.searchPhrase(text);
+                log(`searchPhrase(${text})`, phrases);
+            } catch (err) { log("Error", err); }
+        });
+
+        document.getElementById("btn-favorites").addEventListener("click", async () => {
+            try {
+                const phrases = await repo.getFavoritePhrases();
+                log(`getFavoritePhrases()`, phrases);
+            } catch (err) { log("Error", err); }
+        });
+
+        document.getElementById("btn-recent-24h").addEventListener("click", async () => {
+            try {
+                const phrases = await repo.getPhrasesWithin24Hours();
+                log(`getPhrasesWithin24Hours()`, phrases);
+            } catch (err) { log("Error", err); }
+        });
+
+        document.getElementById("btn-sync").addEventListener("click", async () => {
+            try {
+                const original = await repo.getAllPhrases();
+                const current = JSON.parse(JSON.stringify(original));
+                if (current.length > 0) current[0].phrase += " (Updated)";
+                current.push({ phraseID: "sync_" + Date.now(), phrase: "Synced item test", userID: repo.userID, status: "draft", type: "test" });
+                const result = await repo.sync(original, current);
+                log("sync() Result", result);
+                await updateCount();
+            } catch (err) { log("Error in sync()", err); }
+        });
+
+        document.getElementById("btn-delete-many").addEventListener("click", async () => {
+            const rawInput = document.getElementById("delete-ids-input").value.trim();
+            if (!rawInput) return alert("Please enter phrase IDs.");
+            try {
+                let phraseIDs = rawInput.startsWith("[") ? JSON.parse(rawInput) : rawInput.split(",").map(id => id.trim()).filter(Boolean);
+                if (!confirm(`Delete ${phraseIDs.length} phrase(s)?`)) return;
+                const result = await repo.deleteMany(phraseIDs);
+                log(`deleteMany() Result`, { phraseIDs, result });
+                await updateCount();
+                document.getElementById("delete-ids-input").value = "";
+            } catch (err) { log("Error", err); }
+        });
+
+        document.getElementById("btn-clear").addEventListener("click", async () => {
+            if (!confirm("Clear all phrases from storage?")) return;
+            try {
+                const res = await repo.clearAllPhrases();
+                log("clearAllPhrases()", res);
+                await updateCount();
+            } catch (err) { log("Error", err); }
+        });
+
+        document.getElementById("btn-clear-log").addEventListener("click", () => {
+            output.innerHTML = `<div>// Console output cleared.</div>`;
+            updateSelectionCount();
+        });
+    </script>
+</body>
+</html>

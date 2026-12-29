@@ -2,95 +2,124 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Typeahead Iput</title>
+  <title>Typeahead Input Tester</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">  
 
   <!-- Shoelace core -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.20.1/cdn/themes/light.css" />
   <script type="module" src="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.20.1/cdn/shoelace.js"></script>
 
-  <!-- Load your component -->
-
   <style>
     body {
       font-family: sans-serif;
       padding: 2rem;
+      max-width: 600px;
+      margin: auto;
     }
     .test-row {
       display: flex;
-      align-items: center;
+      flex-direction: column;
       border: 1px solid #ccc;
-      margin-bottom: 1rem;
-      padding: 0.5rem;
-      overflow: hidden;
+      margin-bottom: 1.5rem;
+      padding: 1rem;
+      border-radius: 8px;
     }
-    .label {
-      flex: 1;
+    label {
+      font-weight: bold;
+      margin-bottom: 0.5rem;
     }
   </style>
 </head>
 <body>
-<typeahead-input placeholder="Type reminder…" min-chars="3" limit="8" size="small"></typeahead-input>
-<sl-input size="small"></sl-input>
-<typeahead-input id="threeEvents" placeholder="Search…" min-chars="1"></typeahead-input>
+
+  <div class="test-row">
+    <label>1. Local Data Test (Index tracking enabled)</label>
+    <typeahead-input id="localTest" placeholder="Type reminder…" min-chars="1" size="small"></typeahead-input>
+  </div>
+
+  <div class="test-row">
+    <label>2. Remote Fetcher / Async Test</label>
+    <typeahead-input id="threeEvents" placeholder="Search words…" min-chars="1" size="small"></typeahead-input>
+  </div>
 
 <script type="module">
   import "./../components/smart/typeahead-input.js";
 
-  // Local source example
+  // Shared source data
   const localData = [
     "Buy milk", "Read a book", "Call mom", "Practice Japanese",
-    "Watch Dexter S3E1", "Jogging 30 minutes"
+    "Watch Dexter S3E1", "Jogging 30 minutes", "Buyer", "abreact","abreacted","abreacting","abreaction","abreactions","abreacts","abread","abridge","abridged","abridgement","abridgements","abridger","abridgers","abridges","abridging","abridgment","abridgments","abris","abroach","abroad","abrogable","abrogate","abrogated","abrogates","abrogating","abrogation","abrogations","abrogator","abrogators","abrosia","abrosias","abrupt","abrupter","abruptest","abruption","abruptions","abruptly","abruptness","abruptnesses","abs","abscess","abscessed","abscesses","abscessing","abscise","abscised","abscises","abscisin","abscising","abscisins","abscissa","abscissae","abscissas","abscission","abscissions","abscond","absconded","absconder","absconders","absconding","absconds","abseil","abseiled","abseiling","abseils","absence","absences","absent","absented","absentee","absenteeism","absenteeisms","absentees","absenter","absenters","absenting","absently","absentminded","absentmindedly","absents","absinth","absinthe","absinthes","absinths","absolute","absolutely","absoluteness","absolutenesses","absoluter","absolutes"
   ];
 
-  
-
+  const mockReminderData = [
+  { id: "A1", label: "Buy groceries (milk, eggs, bread)", value: "The Value Buy groceries (milk, eggs, bread)", text: "Text Buy groceries (milk, eggs, bread)" },
+  { id: "A2", label: "Read Chapter 4 of JavaScript Guide", value: "Read Chapter 4 of JavaScript Guide", text: "Read Chapter 4 of JavaScript Guide" },
+  { id: "A3", label: "Call Mom for her birthday", value: "Call Mom for her birthday", text: "Call Mom for her birthday" },
+  { id: "4", label: "Practice Japanese vocabulary (N3)", value: "Practice Japanese vocabulary (N3)", text: "Practice Japanese vocabulary (N3)" },
+  { id: "5", label: "Watch Dexter Season 3 Episode 1", value: "Watch Dexter Season 3 Episode 1", text: "Watch Dexter Season 3 Episode 1" },
+  { id: "6", label: "Morning jogging for 30 minutes", value: "Morning jogging for 30 minutes", text: "Morning jogging for 30 minutes" },
+  { id: "7", label: "Review pull request on GitHub", value: "Review pull request on GitHub", text: "Review pull request on GitHub" },
+  { id: "8", label: "Schedule dentist appointment", value: "Schedule dentist appointment", text: "Schedule dentist appointment" }
+];
 
   window.addEventListener("DOMContentLoaded", () => {
-    const ta = document.querySelector("typeahead-input");
-    ta.setData(localData); // local suggestions
+    // Test 1: Local data binding
+    const taLocal = document.querySelector("#localTest");
+    taLocal.setData(mockReminderData); 
+    taLocal.setValue("Dexter S3E1");
 
-    ta.setValue("Dexter SS2 EPs2"); // sets default text
-
-    // Listen to selections
-    ta.addEventListener("suggestion-selected", (e) => {
-      console.log("Selected:", e.detail);
+    taLocal.addEventListener("suggestion-selected", (e) => {
+      // e.detail now contains { label, value, index }
+      console.log("Local Selected Item:", e.detail);
+      alert(`Selected: "${e.detail.label}" at Index #${e.detail.index}`);
     });
 
-    ta.addEventListener("query-changed", (e) => {
-      console.log("Query:", e.detail.query);
+    taLocal.addEventListener("query-changed", (e) => {
+      console.log("Local Query Changed:", e.detail.query, "via", e.detail.method);
     });
   });
 
+  // Test 2: Remote fetcher & event tracking
   const el = document.querySelector("#threeEvents");
 
-
   el.addEventListener("query-changed", e => {
-    console.log(`query changed ${e.detail.query} through ${e.detail.method} method`);
+    console.log(`Remote Query Changed: "${e.detail.query}" through '${e.detail.method}' method`);
   });
 
   el.addEventListener("suggestion-selected", e => {
-    console.log("User picked:", e.detail.label, e.detail.value);
+    // Inspecting the upgraded detail properties (label, value, index)
+    console.log("Remote User Picked:", {
+      label: e.detail.label,
+      value: e.detail.value,
+      index: e.detail.index
+    });
   });
 
   el.addEventListener("options-loaded", e => {
-    console.log(`Hydrated with: ${e.detail.value} through ${e.detail.method} method`);
+    console.log(`Options Loaded via method: ${e.detail.method}`);
   });
 
+  el.setValue("abridge");
 
-  el.setData(localData); // local suggestions
-
-  el.setValue("Dexter SS2 EPs2"); // sets default text
-
-  // Remote source example (switch to API)
-  async function fetchSuggestions(query) {
-    const res = await fetch(`/api/suggest?q=${encodeURIComponent(query)}`);
-    const json = await res.json(); // expect string[] or [{label, value}]
-    return json;
+  // Async search mock function simulating a remote API call
+  async function searchWords(query) {
+    if (!query?.trim()) return [];
+    const q = query.toLowerCase();
+    return localData.filter(word => word.toLowerCase().includes(q));
   }
 
-  // To use remote:
-  // ta.setFetcher(fetchSuggestions);
+  el.setFetcher(async (query, { signal }) => {
+    try {
+      const results = await searchWords(query);
+      console.log("Fetcher Results:", results);
+      return results; 
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        console.error('Fetch failed', error);
+      }
+      return [];
+    }
+  });
 </script>
 
 </body>

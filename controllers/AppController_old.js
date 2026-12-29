@@ -1,5 +1,5 @@
-import { loadDefiFromServerPost } from './../js/data_services/gas.js';
-import { fixPosData, cookUserDataFromDefault } from './../js/data_services/cleanData.js';
+import { loadDefiFromServerPost } from '../js/data_services/gas.js';
+import { fixPosData, cookUserDataFromDefault } from '../js/data_services/cleanData.js';
 /**
  * AppController
  * ===========================================

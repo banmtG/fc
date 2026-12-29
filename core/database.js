@@ -9,87 +9,121 @@ import { getUUID } from './../js/utils/id.js';
  */
 
 class DatabaseClass {
-  constructor ( dbName = "ADFC_DB", version = 1 ) {
+  constructor ( dbName = "ADFC_DB", version = 2) {
     this.dbName = dbName;
     this.version = version;
     this.db = null;
   }
 
   // Initialize DB and create stores if needed
-  async init() {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open(this.dbName, this.version);
-
-      request.onupgradeneeded = (event) => {
-        const db = event.target.result;
-
-        // --- USERS ---
-        if (!db.objectStoreNames.contains("users")) {
-          const usersStore = db.createObjectStore("users", { keyPath: "userID" });
-          usersStore.createIndex("email", "email", { unique: true });
-          usersStore.createIndex("type", "type", { unique: false });
-        }
-
-        // --- KEY ---
-        if (!db.objectStoreNames.contains("info")) {
-          const info = db.createObjectStore("info", { keyPath: "key" });
-          // identityStore.createIndex("identity_id", "identity_id", { unique: true });         
-        }
-
-        // --- PLAYLISTS ---
-        if (!db.objectStoreNames.contains("playlists")) {
-          const playlistsStore = db.createObjectStore("playlists", { keyPath: "playlistID" });
-          playlistsStore.createIndex("userID", "userID", { unique: false });
-        }
-
-        // --- PHRASES ---
-        if (!db.objectStoreNames.contains("phrases")) {
-          const phrasesStore = db.createObjectStore("phrases", { keyPath: "phraseID" });
-          phrasesStore.createIndex("phrase", "phrase", { unique: false });
-          phrasesStore.createIndex("type", "type", { unique: false });
-        }
-
-        // --- IMAGE BLOBS ---
-        if (!db.objectStoreNames.contains("imageBlobs")) {
-          const imageStore = db.createObjectStore("imageBlobs", { keyPath: "imgID" });
-          imageStore.createIndex("phraseID", "phraseID", { unique: false });
-        }
-
-        // --- SOUND BLOBS ---
-        if (!db.objectStoreNames.contains("soundBlobs")) {
-          const soundStore = db.createObjectStore("soundBlobs", { keyPath: "soundID" });
-          soundStore.createIndex("phraseID", "phraseID", { unique: false });
-        }
-
-         // --- TAGS ---
-        if (!db.objectStoreNames.contains("tags")) {
-           const tagStore = db.createObjectStore("tags", { keyPath: "tagID", autoIncrement: true });
-           tagStore.createIndex("userID", "userID", { unique: false });
-           tagStore.createIndex("tag", "tag", { unique: true });
-        }
-
-        // REMINDER TEXT
-        if (!db.objectStoreNames.contains("reminders")) {
-          const reminderStore = db.createObjectStore("reminders", { keyPath: "reminderID", autoIncrement: true });
-          reminderStore.createIndex("userID", "userID", { unique: false });
-          reminderStore.createIndex("text", "text", { unique: true });
-        }
-        // MetaTable store 
-        if (!db.objectStoreNames.contains("metaTable")) { 
-          // Use tableName as the key 
-          db.createObjectStore("metaTable", { keyPath: "table" }); 
-        }
-
-      };
-
-      request.onsuccess = (event) => {
-        this.db = event.target.result;
-        resolve(this.db);
-      };
-
-      request.onerror = (event) => reject(event.target.error);
-    });
+// Initialize DB and create stores if needed (idempotent + race-safe)
+async init() {
+  if (this.db) {
+    return this.db;
   }
+
+  if (this._initPromise) {
+    return this._initPromise;
+  }
+
+  this._initPromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(this.dbName, this.version);
+
+    request.onupgradeneeded = (event) => {
+      const db = event.target.result;
+
+      // --- USERS ---
+      if (!db.objectStoreNames.contains("users")) {
+        const usersStore = db.createObjectStore("users", { keyPath: "userID" });
+        usersStore.createIndex("email", "email", { unique: true });
+        usersStore.createIndex("type", "type", { unique: false });
+      }
+
+      // --- KEY ---
+      if (!db.objectStoreNames.contains("info")) {
+        db.createObjectStore("info", { keyPath: "key" });
+      }
+
+      // --- PLAYLISTS ---
+      if (!db.objectStoreNames.contains("playlists")) {
+        const playlistsStore = db.createObjectStore("playlists", { keyPath: "playlistID" });
+        playlistsStore.createIndex("userID", "userID", { unique: false });
+      }
+
+      // --- PHRASES ---
+      if (!db.objectStoreNames.contains("phrases")) {
+        const phrasesStore = db.createObjectStore("phrases", { keyPath: "phraseID" });
+        phrasesStore.createIndex("phrase", "phrase", { unique: false });
+        phrasesStore.createIndex("type", "type", { unique: false });
+      }
+
+      // --- IMAGE BLOBS ---
+      if (!db.objectStoreNames.contains("imageBlobs")) {
+        const imageStore = db.createObjectStore("imageBlobs", { keyPath: "imgID" });
+        imageStore.createIndex("phraseID", "phraseID", { unique: false });
+      }
+
+      // --- SOUND BLOBS ---
+      if (!db.objectStoreNames.contains("soundBlobs")) {
+        const soundStore = db.createObjectStore("soundBlobs", { keyPath: "soundID" });
+        soundStore.createIndex("phraseID", "phraseID", { unique: false });
+      }
+
+      // --- TAGS ---
+      if (!db.objectStoreNames.contains("tags")) {
+        const tagStore = db.createObjectStore("tags", { keyPath: "tagID", autoIncrement: true });
+        tagStore.createIndex("userID", "userID", { unique: false });
+        tagStore.createIndex("text", "text", { unique: false });
+        tagStore.createIndex("user_text", ["userID", "text"], { unique: true });
+      }
+
+      // --- REMINDER TEXT ---
+      if (!db.objectStoreNames.contains("reminders")) {
+        const reminderStore = db.createObjectStore("reminders", { keyPath: "reminderID", autoIncrement: true });
+        reminderStore.createIndex("userID", "userID", { unique: false });
+        reminderStore.createIndex("text", "text", { unique: false });
+        reminderStore.createIndex("user_text", ["userID", "text"], { unique: true });
+      }
+
+      // --- METATABLE ---
+      if (!db.objectStoreNames.contains("metaTable")) {
+        db.createObjectStore("metaTable", { keyPath: "table" });
+      }
+    };
+
+    request.onblocked = () => {
+      console.warn(`[Database] IndexedDB open blocked for "${this.dbName}". Close other tabs to upgrade.`);
+    };
+
+    request.onsuccess = (event) => {
+      const db = event.target.result;
+
+      db.onversionchange = () => {
+        db.close();
+        if (this.db === db) {
+          this.db = null;
+        }
+      };
+
+      db.onclose = () => {
+        if (this.db === db) {
+          this.db = null;
+        }
+      };
+
+      this.db = db;
+      resolve(this.db);
+    };
+
+    request.onerror = (event) => {
+      reject(event.target.error);
+    };
+  }).finally(() => {
+    this._initPromise = null;
+  });
+
+  return this._initPromise;
+}
 
   // ============================
   // Generic Helpers
@@ -111,12 +145,14 @@ class DatabaseClass {
         req.onerror = (e) => {
           console.error(`Failed to put record in ${storeName}:`, e.target.error);
           // Instead of rejecting, resolve with null so caller can continue
-          resolve(null);
+          reject(e.target.error); // <-- CHANGE THIS FROM resolve(null) to reject()!
+          // resolve(null);
         };
       } catch (err) {
         console.error(`Exception in _put for ${storeName}:`, err);
         // Resolve with null so loop continues
-        resolve(null);
+        reject(err); // <--- REJECT HERE
+        // resolve(null);
       }
     });
   }
@@ -155,27 +191,62 @@ class DatabaseClass {
   }
 
 
-  _updateFields(storeName, key, updates) {
-    return new Promise((resolve, reject) => {
+_updateFields(storeName, key, updates) {
+  return new Promise((resolve, reject) => {
+    try {
+      if (!this.db) {
+        reject(new Error("Database is not initialized"));
+        return;
+      }
+
+      if (key == null) {
+        reject(new Error(`Invalid key for _updateFields in ${storeName}: ${key}`));
+        return;
+      }
+
       const tx = this.db.transaction(storeName, "readwrite");
       const store = tx.objectStore(storeName);
       const getReq = store.get(key);
 
+      tx.onabort = () => {
+        reject(tx.error || new Error(`Transaction aborted in ${storeName}`));
+      };
+
       getReq.onsuccess = () => {
-        let record = getReq.result;
+        try {
+        const record = getReq.result;
         if (!record) {
-          reject(new Error("Record not found"));
+          console.warn(`Record not found in ${storeName} for key: ${key}`);
+          resolve(null);
           return;
         }
-        Object.assign(record, updates);
-        const putReq = store.put(record);
 
-        putReq.onsuccess = () => resolve(record); // no meta update here
-        putReq.onerror = (e) => reject(e.target.error);
+          Object.assign(record, updates);
+          const putReq = store.put(record);
+
+          putReq.onsuccess = () => resolve(record);
+          putReq.onerror = (e) => {
+            const err = e.target?.error || new Error(`Failed to put updated record in ${storeName}`);
+            console.error(`Failed to put record in ${storeName}:`, err);
+            reject(err);
+          };
+        } catch (err) {
+          console.error(`Exception while updating record in ${storeName}:`, err);
+          reject(err);
+        }
       };
-      getReq.onerror = (e) => reject(e.target.error);
-    });
-  }
+
+      getReq.onerror = (e) => {
+        const err = e.target?.error || new Error(`Failed to get record from ${storeName}`);
+        console.error(`Failed to get record in ${storeName}:`, err);
+        reject(err);
+      };
+    } catch (err) {
+      console.error(`Exception in _updateFields for ${storeName}:`, err);
+      reject(err);
+    }
+  });
+}
 
 
 
@@ -198,6 +269,7 @@ class DatabaseClass {
 // Add or update a tag
   addTag(tagObj) {
     // tagObj = { userID, tag }
+
     return this._put("tags", tagObj);
   }
 
@@ -233,6 +305,7 @@ class DatabaseClass {
     console.log(updates);
     return this._updateFields("tags", tagID, updates);
   }
+  
 
  // ============================
 // Domain-Specific Helpers
@@ -394,7 +467,7 @@ deleteLicenseKey(key = null) {
  * @param {any} value - The value to compare against
  * @returns {Promise<Array>} - Matching records
  */
-findByField(storeName, field, operator, value) {
+findByField(storeName, field, operator, value, caseInsensitive = true) {
   return new Promise((resolve, reject) => {
     const tx = this.db.transaction(storeName, "readonly");
     const store = tx.objectStore(storeName);
@@ -402,18 +475,30 @@ findByField(storeName, field, operator, value) {
 
     req.onsuccess = () => {
       const results = (req.result || []).filter(record => {
-        const fieldValue = record[field];
+        let fieldValue = record[field];
         if (fieldValue === undefined) return false;
+
+        let targetValue = value;
+
+        // Apply case-insensitivity for string evaluations
+        if (caseInsensitive) {
+          if (typeof fieldValue === "string") {
+            fieldValue = fieldValue.toLowerCase();
+          }
+          if (typeof targetValue === "string") {
+            targetValue = targetValue.toLowerCase();
+          }
+        }
 
         switch (operator) {
           case "equal":
-            return fieldValue === value;
+            return fieldValue === targetValue;
           case "contains":
-            return typeof fieldValue === "string" && fieldValue.includes(value);
+            return typeof fieldValue === "string" && typeof targetValue === "string" && fieldValue.includes(targetValue);
           case "lessThan":
-            return fieldValue < value;
+            return fieldValue < targetValue;
           case "greaterThan":
-            return fieldValue > value;
+            return fieldValue > targetValue;
           default:
             return false;
         }
