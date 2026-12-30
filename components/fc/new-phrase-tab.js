@@ -111,7 +111,7 @@ template.innerHTML = `
       ></fc-tag-module>
     </div>
     <div class="row">
-      <sl-textarea rows="2" size="medium" label="New entries" id="searchBox" placeholder="Words, phrases or terms"></sl-textarea>
+      <sl-textarea autocapitalize="off" rows="2" size="medium" label="New entries" id="searchBox" placeholder="Words, phrases or terms"></sl-textarea>
       <sl-button size="large" style="width: 100%;" id="searchBtn" variant="primary">Fetch and Add</sl-button>
       <sl-button size="large" style="width: 100%;" id="openPhraseListEditor" variant="primary">openPhraseListEditor</sl-button>
     </div>
