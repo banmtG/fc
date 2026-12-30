@@ -49,7 +49,7 @@ template.innerHTML = `
   <section class="panel panel-secondary hide" id="secondary"> 
     <div class="top-panel">
       <div class="header">A Phrase Editor</div>
-      <sl-button id="closeDetail" size="small" class="closeDetail">⬅️ Back Lo List</sl-button>
+      <sl-button id="closeDetail" size="small" class="closeDetail">↩</sl-button>
     </div>
     <div class="middle-panel">
     <a-phrase-mobile-editor></a-phrase-mobile-editor>
@@ -121,7 +121,7 @@ class FCPhraseListEditor extends HTMLElement {
   }
 
   _handleCheckChange(e) {    
-    console.log(e.detail);
+    console.log(`_handleCheckChange`);
     const item = e.detail;
     this._updateTableWithNewPhrase(item.phraseID,item);
     // const filteredData = this._smartTable.getFilteredData();

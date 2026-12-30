@@ -17,6 +17,7 @@ import { checkDefiExist } from './../../js/data_services/phrases.js';
 import '../smart/advanced-combobox/advanced-combobox.js';
 import {getAllPhrasesFromUserID} from '../../js/data_services/workspaceBranching.js';
 
+const proclaimSign = `<sl-icon style="font-size:20px;" name="patch-exclamation-fill" slot="suffix"></sl-icon>`;
 
 class APhraseMobileEditor extends HTMLElement {
   constructor() {
@@ -32,20 +33,20 @@ class APhraseMobileEditor extends HTMLElement {
         <sl-button id="phrase" style="width: 100%;" class="multiline editElement"></sl-button>         
         <div class="lineInfo">
           <sl-button-group label="Alignment">
-            <sl-button size="small" id="definitionEditBtn" class="editElement">Definition
+            <sl-button size="small" id="definitionEditBtn" class="editElement">🔤
             </sl-button>
             <sl-button size="small" id="ipaEditBtn" class="editElement">IPA</sl-button>           
-            <sl-button size="small" id="soundEditBtn" class="editElement">🔊</sl-button>
-            
+            <sl-button size="small" id="soundEditBtn" class="editElement">🔊</sl-button>            
           </sl-button-group>   
+          <span id="ipaText">Sometext</span>
           <sl-dropdown placement="top-start" class="rating">
-            <sl-button size="small" slot="trigger" caret id="ratingButton">1 <sl-icon name="star-fill" label="Add to favorites"></sl-icon></sl-button>
+            <sl-button size="small" slot="trigger" caret id="ratingButton">1 ⭐</sl-button>
             <sl-menu id="ratingMenu">
-              <sl-menu-item value="1">1 <sl-icon name="star-fill" label="Add to favorites"></sl-icon></sl-menu-item>
-              <sl-menu-item value="2">2 <sl-icon name="star-fill" label="Add to favorites"></sl-icon></sl-menu-item>
-              <sl-menu-item value="3">3 <sl-icon name="star-fill" label="Add to favorites"></sl-icon></sl-menu-item>
-              <sl-menu-item value="4">4 <sl-icon name="star-fill" label="Add to favorites"></sl-icon></sl-menu-item>
-              <sl-menu-item value="5">5 <sl-icon name="star-fill" label="Add to favorites"></sl-icon></sl-menu-item>
+              <sl-menu-item value="1">1 ⭐</sl-menu-item>
+              <sl-menu-item value="2">2 ⭐</sl-menu-item>
+              <sl-menu-item value="3">3 ⭐</sl-menu-item>
+              <sl-menu-item value="4">4 ⭐</sl-menu-item>
+              <sl-menu-item value="5">5 ⭐</sl-menu-item>
             </sl-menu>
           </sl-dropdown>
         </div>
@@ -57,7 +58,7 @@ class APhraseMobileEditor extends HTMLElement {
             <sl-input class="gridInfo-item" size="small" id="translateEditInput" placeholder="Add your own translation"></sl-input>
 
             <span class="gridInfo-title gridInfo-item">Note</span>
-            <sl-input class="gridInfo-item" size="small" id="noteInput" placeholder="Add your own note"></sl-input>           
+            <sl-input class="gridInfo-item" size="small" id="noteInput" placeholder="Add your contextual note/examples"></sl-input>
 
             <span class="gridInfo-title gridInfo-item">Related</span>
             <div id="relatedPhrases"><span class="placeHolder">Connect other phrases</span></div>
@@ -97,6 +98,8 @@ class APhraseMobileEditor extends HTMLElement {
     this._ratingMenu = sR.getElementById("ratingMenu");
 
     this._ipaEditBtn = sR.getElementById("ipaEditBtn");    
+    this._ipaText = sR.getElementById("ipaText");
+
     this._soundEditBtn = sR.getElementById("soundEditBtn");
     this._fcSoundPicker = sR.querySelector("fc-sound-picker");
     this._definitionEditBtn = sR.getElementById("definitionEditBtn");   
@@ -143,6 +146,8 @@ class APhraseMobileEditor extends HTMLElement {
     this._translateInput.value = entry.user_translate? entry.user_translate : "";
     this._noteInput.value = entry.user_note? entry.user_note : "";
 
+    this._ipaText.innerHTML= entry.user_ipa? entry.user_ipa : "";   
+
     this._setDefinitionEditBtnStatus(this.entry);
     this._setIPAEditBtnStatus(this.entry);
     this._setSoundEditBtnStatus(this.entry);
@@ -155,23 +160,25 @@ class APhraseMobileEditor extends HTMLElement {
     await this._setRelatedChips();
     // photo
     this._setImage(this.entry.image.data);    
+
+    this._ratingBtn.innerHTML = this.entry.rating? `${this.entry.rating} ⭐` : `1 ⭐`;    
     // console.log(this.entry.image);
   }
 
   _setIPAEditBtnStatus(entry) {
     if (entry.user_ipa.length>0) {this._ipaEditBtn.innerHTML = `IPA`; } else {
-    this._ipaEditBtn.innerHTML = `IPA<sl-icon style="font-size:20px;" name="patch-exclamation-fill" slot="suffix"></sl-icon>`;}
+    this._ipaEditBtn.innerHTML = `IPA${proclaimSign}`;}
   }
 
   _setSoundEditBtnStatus(entry) {
     // console.log(entry);
     if (entry.sound.data?.length>0) {this._soundEditBtn.innerHTML = `🔊`; } else {
-    this._soundEditBtn.innerHTML = `🔊<sl-icon style="font-size:20px;" name="patch-exclamation-fill" slot="suffix"></sl-icon>`;}
+    this._soundEditBtn.innerHTML = `🔊${proclaimSign}`;}
   }
 
   _setDefinitionEditBtnStatus(entry) {
-    if (checkDefiExist(entry)) { this._definitionEditBtn.innerHTML = `Definition`; } else {
-    this._definitionEditBtn.innerHTML = `Definition <sl-icon style="font-size:20px;" name="patch-exclamation-fill" slot="suffix"></sl-icon>`; }
+    if (checkDefiExist(entry)) { this._definitionEditBtn.innerHTML = `🔤`; } else {
+    this._definitionEditBtn.innerHTML = `🔤${proclaimSign}`; }
   }
 
   async _setRelatedChips() {
@@ -227,6 +234,7 @@ class APhraseMobileEditor extends HTMLElement {
       this._ratingBtn.innerHTML = event.detail.item.innerHTML;
       this.entry.rating = event.detail.item.value;
       // console.log(this.entry.rating);
+      this._emitCheckChange();
     }, {signal});
 
     
@@ -269,17 +277,22 @@ class APhraseMobileEditor extends HTMLElement {
       this.entry.sound.data = e.detail.value;
       console.log(this.entry.sound.data);
       this._setSoundEditBtnStatus(this.entry);
+      this._emitCheckChange();
     }, { signal });
 
     this._phraseIPAialog.addEventListener("smart-ipa-input-confirmed", (e) => {
       this.entry.user_ipa = e.detail.value;
       this._setIPAEditBtnStatus(this.entry);
+      this._ipaText.innerHTML= this.entry.user_ipa? this.entry.user_ipa : "";  
+      console.log(this._ipaText);
+      this._emitCheckChange();
     }, { signal });
 
     this._relatedPhraseDialog.addEventListener("related-phrases-updated", async (e) => {
         console.log(e);
         this.entry.related_phrases = e.detail;
-        await this._setRelatedChips();
+        await this._setRelatedChips();        
+        this._emitCheckChange();
     }, { signal });
 
     this._defiEditDialog.addEventListener("defi-edit-dialog-confirmed", (e) => {
@@ -297,15 +310,17 @@ class APhraseMobileEditor extends HTMLElement {
 
     this.reminderText.addEventListener('reminder-activity-changed', (e) => this._handleReminderChange(e), { signal });
 
-    this.tagSelection.addEventListener('refreshTags', (e) => this._handleRefreshTags(e), { signal });
+    this.tagSelection.addEventListener('tag-changed', (e) => this._handleRefreshTags(e), { signal });
 
     // this._ratingBtn.addEventListener('sl-select', (e) => this._handleRating(e), { signal });
   }
 
-  // _handleRefreshTags(e) {
-  //   console.log(e);
-  //   this.tagSelection.refresh('refresh',this.entry);
-  // }
+  _handleRefreshTags(e) {
+    console.log(e.detail.selectedLabels);
+    //this.entry.tags = e.detail.selectedLabels;
+    this._emitCheckChange();
+    // this.tagSelection.refresh('refresh',this.entry);
+  }
 
   _handleTranslateBlur(e) {
     this.entry.user_translate = this._translateInput.value;    
@@ -334,6 +349,7 @@ class APhraseMobileEditor extends HTMLElement {
   async _handleReminderChange(e) {
     this.entry.reminder_text = this.reminderText.value;    
     await this.reminderText._saveReminderToDB();
+    this._emitCheckChange();
   }
 
   _soundSelection(e) {

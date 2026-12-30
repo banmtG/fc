@@ -65,6 +65,12 @@ sl-card::part(body) {
   padding: 7px 8px;
 }
 
+#ipaText {
+  font-size: 1.2rem;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
 .lineInfo sl-button::part(label) {
   font-size: 18px;
   padding: 0 5px 0 0;

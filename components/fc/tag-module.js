@@ -5,7 +5,6 @@
 import '../smart/advanced-combobox/advanced-combobox.js';
 import Database from '../../core/database.js';
 import LocalStorage from '../../core/local-storage.js';
-import { checkImage } from '../../js/data_services/imgUrls.js';
 import { getCommitTimestampUTC } from '../../js/utils/time.js';
 
 // Module-scoped pub/sub registry keyed by channel name.
@@ -387,20 +386,79 @@ class FCTagModule extends HTMLElement {
     });
   }
 
-  _onSelectionChangedForMultiplePhrases(e) {
-    if (this._isApplyingRemoteSync) return;
-    const action = e.detail?.action ?? null;
-    const label = e.detail?.target?.label ?? null;
+ _onSelectionChangedForMultiplePhrases(e) {
+  if (this._isApplyingRemoteSync) return;
 
-    this._currentTag = this.catagorizeResults(e);
-    this._updateToPhrasesRecord(action, label);
-    this._broadcastSync('selection-multi', {
+  const action = e.detail?.action ?? null;
+  const label = e.detail?.target?.label ?? null;
+  const selectedLabels = this._getSelectedLabelsFromEvent(e);
+
+  this._TagValueArray = selectedLabels;
+  this._currentTag = this.catagorizeResults(e);
+  this._updateToPhrasesRecord(action, label);
+
+  this._broadcastSync('selection-multi', {
+    mode: 'multi',
+    action,
+    label,
+    selectedLabels,
+    phrases: this._phrases
+  });
+
+  this.dispatchEvent(new CustomEvent('tag-changed', {
+    detail: {
       mode: 'multi',
       action,
       label,
-      phrases: this._phrases
-    });
+      selectedLabels,
+      ...this._currentTag
+    },
+    bubbles: true,
+    composed: true
+  }));
+}
+
+  _getSelectedLabelsFromEvent(event) {
+  const detail = event?.detail ?? {};
+  const fromEvent = Array.isArray(detail.selectedOptions)
+    ? detail.selectedOptions
+    : [];
+
+  // Fallback to current combobox value / cached selections if selectedOptions is empty
+  const comboboxValue = Array.isArray(this.tagModule?.value)
+    ? this.tagModule.value
+    : [];
+  const fallbackItems = fromEvent.length > 0
+    ? fromEvent
+    : (comboboxValue.length > 0 ? comboboxValue : this._selectedIds || []);
+
+  const labels = fallbackItems
+    .map((item) => {
+      if (typeof item === 'string') return item.trim();
+      return String(item?.label ?? item?.text ?? item?.value ?? '').trim();
+    })
+    .filter(Boolean);
+
+  // Also include detail.selectedLabels if present (used in 'new' mode)
+  if (Array.isArray(detail.selectedLabels)) {
+    for (const raw of detail.selectedLabels) {
+      const text = String(raw ?? '').trim();
+      if (text) labels.push(text);
+    }
   }
+
+  // Deduplicate case-insensitively while preserving order
+  const seen = new Set();
+  const unique = [];
+  for (const label of labels) {
+    const key = normalizeLabel(label);
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(label);
+    }
+  }
+  return unique;
+}
 
   _updateToPhrasesRecord(action, label = null) {
     if (action === null || label === null) return;

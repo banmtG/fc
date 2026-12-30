@@ -8,7 +8,7 @@ export const oldDataBgColor = { legend: "Old drafts", bgColor: "#8e8e8e", color:
 
 export function aPhraseNormalise_NewPhraseTab(item) {
     let status = "3found";
-    if (!item.defi || item.defi.length === 0) {
+    if (item.defi.length === 0 && item.user_defi.customized_defi.length===0) {
       status = "1missing";
     } else if (item.returning_phrase && item.returning_phrase !== item.phrase) {
       status = "2changed";
