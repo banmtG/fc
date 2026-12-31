@@ -21,21 +21,21 @@ class DragdropBox extends HTMLElement {
   }
 
   // Loads external stylesheet dynamically, then shows UI
-  // _loadExternalStyleSheet_thenTurnOnContent() {
-  //   const styleLink = document.createElement("link");
-  //   const path = `.././components/fc/dragdrop-box.css`;
-  //   path = `<link rel="stylesheet" href="${cssUrl}" />`;
-  //   styleLink.setAttribute("rel", "stylesheet");
-  //   styleLink.setAttribute("href", path);
-  //   styleLink.setAttribute("type", "text/css");
-  //   // Attach only if not already present
-  //   if (!this.shadowRoot.querySelector(`link[href="${path}"]`)) {
-  //     this.shadowRoot.appendChild(styleLink);
-  //     styleLink.onload = () => {
-  //       this._component_content.style.visibility = "visible";
-  //     };
-  //   }
-  // }
+  _loadExternalStyleSheet_thenTurnOnContent() {
+    const styleLink = document.createElement("link");
+    const path = cssUrl;
+
+    styleLink.setAttribute("rel", "stylesheet");
+    styleLink.setAttribute("href", cssUrl);
+    styleLink.setAttribute("type", "text/css");
+    // Attach only if not already present
+    if (!this.shadowRoot.querySelector(`link[href="${path}"]`)) {
+      this.shadowRoot.appendChild(styleLink);
+      styleLink.onload = () => {
+        this._component_content.style.visibility = "visible";
+      };
+    }
+  }
 
   disconnectedCallback() {     
       if (this._columns) {
@@ -81,7 +81,7 @@ set data({arr, defaultItems, renderItem }) {
   this._renderInit(); // Build interface
   this._renderChange();
 
-  //this._loadExternalStyleSheet_thenTurnOnContent(); // Wait for CSS then show content
+  this._loadExternalStyleSheet_thenTurnOnContent(); // Wait for CSS then show content
   
   //this._handleKeyInteractions(); // Set up keyboard shortcuts
 
@@ -123,9 +123,7 @@ set data({arr, defaultItems, renderItem }) {
 // Renders UI containers and buttons
   _renderInit() {
     const template = document.createElement("template");
-    this.componentCSS = `<link rel="stylesheet" href="${cssUrl}" />`;
-    template.innerHTML = `${this.componentCSS}
-    <div id="component-container"><div class="columns">
+    template.innerHTML =  `<div id="component-container"><div class="columns">
         <div class="column">
           <div class="header">              
             <span id="selectedColumnTitle">selected</span>    
