@@ -2,12 +2,14 @@ import { fallbackCreateRandomId } from './../../js/utils/id.js';
 import  { extractFromDefiObjects } from '../../js/utils/dictionary.js';
 import '../smart/smart-toggle.js';
 import '../smart/smart-button-group.js';
+const cssUrl = new URL("./item-editor.css", import.meta.url);
+
 
 class ItemEditor extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });    
-    this.componentCSS = `<link rel="stylesheet" href=".././components/fc/item-editor.css" />`;
+    this.componentCSS = `<link rel="stylesheet" href="${cssUrl}" />`;
     this._handleShortcuts = this._handleShortcuts.bind(this);
     this._channelClick = this._channelClick.bind(this);
     this._handleDblClick = this._handleDblClick.bind(this);
