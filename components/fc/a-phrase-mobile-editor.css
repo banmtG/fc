@@ -93,9 +93,9 @@ sl-details {
 }
 
 sl-details::part(header) {
-  padding: 5px 5px 5px 5px;
+  padding: 3px 3px 3px 3px;
   line-height: 1.1;
-  font-size: 1.3rem;
+  font-size: 1rem;
   max-height: 4rem;
   overflow: scroll;
   text-overflow: ellipsis; 
@@ -109,7 +109,7 @@ sl-details::part(header)::-webkit-scrollbar  {
 
 sl-details::part(content) {
   padding: 5px 5px 5px 5px;
-  font-size: 16px;
+  font-size: 1rem;
   font-family: var(--sl-input-font-family);
   /* margin-left: 25px; */
   line-height: 1.3rem;
