@@ -59,7 +59,7 @@ class SmartTextInput extends HTMLElement {
               </div>     
             </div>
             <div slot="body">
-              <sl-textarea id="phrase-input" resize="none" class="focusable"></sl-textarea>    
+              <sl-textarea autocapitalize="off" id="phrase-input" resize="none" class="focusable"></sl-textarea>    
             </div>
             <div slot="footer">            
                 <sl-button size="small" variant="primary" id="confirm" class="focusable">Confirm</sl-button>

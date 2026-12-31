@@ -3,6 +3,8 @@ import './defi-edit.js';
 import  { getAllUniquePOS } from './../../js/utils/dictionary.js';
 import './../smart/smart-ipa-input.js';
 import './../smart/smart-text-input.js';
+const cssUrl = new URL("./phrase-mobile-editor.css", import.meta.url);
+
 
 class PhraseMobileEditor extends HTMLElement {
   constructor() {
@@ -111,7 +113,8 @@ class PhraseMobileEditor extends HTMLElement {
   }
 
   renderInit() {  
-    this.componentCSS = `<link rel="stylesheet" href=".././components/fc/phrase-mobile-editor.css" />`;
+    this.componentCSS = `<link rel="stylesheet" href="${cssUrl}" />`;
+    
     this.shadowRoot.innerHTML = this.componentCSS + `<div class="noScroll_container"><sl-card class="card-basic" id="container"></sl-card><div id="nav" class="scroll-prompt_horizon scrollBar_hidden scroll-area"></div></div><ipa-input></ipa-input>`;
    
     

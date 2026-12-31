@@ -69,7 +69,7 @@ template.innerHTML = `
   </style>
 
   <sl-dropdown id="dropdown" placement="bottom-start" distance="0" hoist>
-    <sl-input id="input" clearable slot="trigger"></sl-input>
+    <sl-input id="input" autocapitalize="off" clearable slot="trigger"></sl-input>
     <div id="listbox" role="listbox"></div>
   </sl-dropdown>
 `;

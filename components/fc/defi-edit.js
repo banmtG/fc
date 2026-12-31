@@ -4,12 +4,14 @@ import './../smart/smart-dialog.js';
 import './item-editor.js';
 import './dragdrop-box.js';
 
+const cssUrl = new URL("./defi-edit.css", import.meta.url);
+
 class DefiEdit extends HTMLElement {
   constructor() {
     super();
 
     this.attachShadow({ mode: 'open' });     
-    this.componentCSS = `<link rel="stylesheet" href=".././components/fc/defi-edit.css" />`;
+    this.componentCSS = `<link rel="stylesheet" href="${cssUrl}" />`;
     this.entryData = {};
     // Include styles and component structure in the template
 
@@ -215,12 +217,12 @@ _confirmHandler() {
       };
 
       editor.template = (item) => `
-        <sl-input class="focusable" size="medium" placeholder="Definition" value="${item.definition || ''}" name="definition"></sl-input>        
-        <sl-textarea class="focusable" rows="2" size="medium" placeholder="Example" value="${item.example || ''}" name="example"></sl-textarea>        
+        <sl-input autocapitalize="off" class="focusable" size="medium" placeholder="Definition" value="${item.definition || ''}" name="definition"></sl-input>        
+        <sl-textarea autocapitalize="off" class="focusable" rows="2" size="medium" placeholder="Example" value="${item.example || ''}" name="example"></sl-textarea>        
         <sl-select class="focusable" size="medium" value="${item.pos? cookPos(item.pos) : ''}" placeholder="Word/phrase type" multiple clearable maxOptionsVisible=3 hoist=true name="pos">         
           ${pos_html}
         </sl-select>        
-        <sl-input class="focusable" name="info" size="medium" placeholder="Info" value="${item.info || ''}" name="info"></sl-input>        
+        <sl-input autocapitalize="off" class="focusable" name="info" size="medium" placeholder="Info" value="${item.info || ''}" name="info"></sl-input>        
       `;
 
       //console.log(this.entryData.user_defi.user_defi);

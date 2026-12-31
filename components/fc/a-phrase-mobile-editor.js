@@ -18,12 +18,14 @@ import '../smart/advanced-combobox/advanced-combobox.js';
 import {getAllPhrasesFromUserID} from '../../js/data_services/workspaceBranching.js';
 
 const proclaimSign = `<sl-icon style="font-size:20px;" name="patch-exclamation-fill" slot="suffix"></sl-icon>`;
+const cssUrl = new URL("./a-phrase-mobile-editor.css", import.meta.url);
 
 class APhraseMobileEditor extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
-    this.componentCSS = `<link rel="stylesheet" href=".././components/fc/a-phrase-mobile-editor.css" />`;
+    this.componentCSS = `<link rel="stylesheet" href="${cssUrl}" />`;
+
     this._abort = new AbortController();
     this.entry = {};
     const template = document.createElement('template');
@@ -55,10 +57,10 @@ class APhraseMobileEditor extends HTMLElement {
  <div id="definition"></div>
         <div class="gridInfo">
             <div class="gridInfo-title gridInfo-item">Translate</div>
-            <sl-input class="gridInfo-item" size="small" id="translateEditInput" placeholder="Add your own translation"></sl-input>
+            <sl-input class="gridInfo-item" size="small" autocapitalize="off" id="translateEditInput" placeholder="Add your own translation"></sl-input>
 
             <span class="gridInfo-title gridInfo-item">Note</span>
-            <sl-input class="gridInfo-item" size="small" id="noteInput" placeholder="Add your contextual note/examples"></sl-input>
+            <sl-input class="gridInfo-item" size="small" id="noteInput" autocapitalize="off" placeholder="Add your contextual note/examples"></sl-input>
 
             <span class="gridInfo-title gridInfo-item">Related</span>
             <div id="relatedPhrases"><span class="placeHolder">Connect other phrases</span></div>
